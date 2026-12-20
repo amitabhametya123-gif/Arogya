@@ -32,7 +32,7 @@ AROGYA **never returns fake responses** when API credentials are missing. Unconf
 | Service | Env Variables | Default Placeholder | Free Alternative |
 | --- | --- | --- | --- |
 | **OCR (English / Hindi / Bengali)** | `OCR_PROVIDER=tesseract` (default, free local Apache-2.0) or `OCR_PROVIDER=google_vision` + `GOOGLE_CLOUD_VISION_API_KEY=...` | `NotConfiguredOcrProvider` when `OCR_PROVIDER=none` | `TesseractOcrProvider` (`TESSERACT_LANGS=eng`, or `eng+hin+ben`) |
-| **Vision / LLM Structuring** | `VISION_PROVIDER=anthropic`<br/>`ANTHROPIC_API_KEY=...`<br/>`ANTHROPIC_MODEL=claude-3-5-sonnet-latest` | `NotConfiguredVisionProvider` (manual search & deterministic parser enabled) | Self-host an open-source VLM behind the `VisionProvider` interface |
+| **Vision / LLM Structuring** | `VISION_PROVIDER=gemini` + `GEMINI_API_KEY=...` (free tier, `GEMINI_MODEL=gemini-3.5-flash-lite`)<br/>or `VISION_PROVIDER=anthropic` + `ANTHROPIC_API_KEY=...` | `NotConfiguredVisionProvider` (manual search & deterministic parser enabled) | Self-host an open-source VLM (e.g., Qwen2.5-VL via Ollama) behind `VisionProvider` |
 | **Object Storage** | `STORAGE_PROVIDER=s3`<br/>`S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `LocalDiskObjectStorage` (`./.arogya-storage`) | MinIO via `docker-compose.yml` or local disk in dev |
 | **Open Food Facts / Open Beauty Facts** | `OFF_BASE_URL`, `OBF_BASE_URL`, `OFF_USER_AGENT` | Enabled by default (no key required; rate-limited + cached) | Nightly OFF/OBF bulk data dumps |
 | **Password Reset Email** | Not configured by default | Logs event without exposing token | Plug in SMTP / Resend / Postmark inside `modules/auth/routes.ts` |

@@ -73,9 +73,11 @@ const EnvSchema = z.object({
   GOOGLE_CLOUD_VISION_API_KEY: z.string().optional(),
   TESSERACT_LANGS: z.string().default('eng'),
 
-  VISION_PROVIDER: z.enum(['none', 'anthropic', 'mock']).default('none'),
+  VISION_PROVIDER: z.enum(['none', 'anthropic', 'gemini', 'mock']).default('none'),
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default('claude-3-5-sonnet-latest'),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

@@ -15,6 +15,7 @@ export const logger = pino({
       '*.apiKey',
       '*.GOOGLE_CLOUD_VISION_API_KEY',
       '*.ANTHROPIC_API_KEY',
+      '*.GEMINI_API_KEY',
     ],
     censor: '[REDACTED]',
   },
