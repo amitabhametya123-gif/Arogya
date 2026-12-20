@@ -279,11 +279,8 @@ scansRouter.get(
           },
         },
       });
-      if (!scan) {
+      if (!scan || (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN')) {
         throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
-      }
-      if (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
-        throw new HttpError(403, 'FORBIDDEN', 'You do not have access to this scan.');
       }
       res.json(scan);
     } catch (err) {
@@ -304,9 +301,8 @@ scansRouter.get(
         where: { id: String(req.params.id) },
         select: { userId: true },
       });
-      if (!scan) throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
-      if (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
-        throw new HttpError(403, 'FORBIDDEN', 'Access denied.');
+      if (!scan || (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN')) {
+        throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
       }
 
       const image = await prisma.scanImage.findFirst({
@@ -336,9 +332,8 @@ scansRouter.patch(
         where: { id: String(req.params.id) },
         include: { images: { orderBy: { createdAt: 'asc' }, include: { ocrResult: true } } },
       });
-      if (!scan) throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
-      if (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
-        throw new HttpError(403, 'FORBIDDEN', 'Access denied.');
+      if (!scan || (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN')) {
+        throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
       }
 
       const firstOcr = scan.images.find((i) => i.ocrResult)?.ocrResult;
@@ -383,9 +378,8 @@ scansRouter.post(
         where: { id: String(req.params.id) },
         include: { images: { where: { deletedAt: null } } },
       });
-      if (!scan) throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
-      if (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
-        throw new HttpError(403, 'FORBIDDEN', 'Access denied.');
+      if (!scan || (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN')) {
+        throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
       }
 
       const files = req.files as Express.Multer.File[] | undefined;
@@ -440,9 +434,8 @@ scansRouter.post(
           candidates: true,
         },
       });
-      if (!scan) throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
-      if (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
-        throw new HttpError(403, 'FORBIDDEN', 'Access denied.');
+      if (!scan || (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN')) {
+        throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
       }
 
       // Option 1: Product Photo Scan confirmation (mandatory user confirmation of candidate)
@@ -617,9 +610,8 @@ scansRouter.delete(
         where: { id: String(req.params.id) },
         include: { images: true },
       });
-      if (!scan) throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
-      if (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
-        throw new HttpError(403, 'FORBIDDEN', 'Access denied.');
+      if (!scan || (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN')) {
+        throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
       }
 
       const storage = getObjectStorage();

@@ -58,7 +58,14 @@ export function LoginPage() {
   });
 
   const rawFrom = (location.state as { from?: string } | null)?.from;
-  const from = rawFrom && rawFrom.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : '/app';
+  const from =
+    rawFrom &&
+    rawFrom.startsWith('/') &&
+    !rawFrom.startsWith('//') &&
+    !rawFrom.includes('\\') &&
+    !/[\x00-\x1f\x7f]/.test(rawFrom)
+      ? rawFrom
+      : '/app';
 
   const onSubmit = async (values: z.infer<typeof LoginRequestSchema>) => {
     setServerError(null);

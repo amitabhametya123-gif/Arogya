@@ -45,24 +45,36 @@ export class LocalDiskObjectStorage implements ObjectStorage {
     return key;
   }
 
-  private isInsideRoot(fullPath: string): boolean {
-    const resolvedRoot = this.rootDir.endsWith(path.sep) ? this.rootDir : `${this.rootDir}${path.sep}`;
-    return fullPath.startsWith(resolvedRoot);
+  private async assertInsideRoot(safeKey: string): Promise<string> {
+    const base = await fs.realpath(this.rootDir).catch(() => this.rootDir);
+    const candidate = path.resolve(base, safeKey);
+    const rel = path.relative(base, candidate);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+      throw new Error('Storage path traversal blocked');
+    }
+    // Resolve symlinks if the file already exists
+    try {
+      const targetReal = await fs.realpath(candidate);
+      const realRel = path.relative(base, targetReal);
+      if (!realRel || realRel.startsWith('..') || path.isAbsolute(realRel)) {
+        throw new Error('Storage symlink traversal blocked');
+      }
+      return targetReal;
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('traversal')) throw err;
+      return candidate;
+    }
   }
 
   async get(key: string): Promise<Buffer> {
     const safe = sanitizeKey(key);
-    const fullPath = path.resolve(this.rootDir, safe);
-    if (!this.isInsideRoot(fullPath)) {
-      throw new Error('Storage path traversal blocked');
-    }
+    const fullPath = await this.assertInsideRoot(safe);
     return fs.readFile(fullPath);
   }
 
   async delete(key: string): Promise<void> {
     const safe = sanitizeKey(key);
-    const fullPath = path.resolve(this.rootDir, safe);
-    if (!this.isInsideRoot(fullPath)) return;
+    const fullPath = await this.assertInsideRoot(safe);
     await fs.unlink(fullPath).catch(() => {});
   }
 }

@@ -19,7 +19,7 @@ import {
 import { logger } from '../../lib/logger.js';
 import { csrfOriginCheck } from '../../middleware/csrf.js';
 import { HttpError } from '../../middleware/errorHandler.js';
-import { authRateLimiter } from '../../middleware/rateLimit.js';
+import { authEmailRateLimiter, authRateLimiter } from '../../middleware/rateLimit.js';
 import { validateBody } from '../../middleware/validate.js';
 
 export const authRouter = Router();
@@ -130,6 +130,7 @@ function getDummyPasswordHash(): Promise<string> {
 authRouter.post(
   '/login',
   authRateLimiter,
+  authEmailRateLimiter,
   validateBody(LoginRequestSchema),
   async (req, res, next) => {
     try {
@@ -261,6 +262,7 @@ authRouter.post('/logout', csrfOriginCheck, async (req, res, next) => {
 authRouter.post(
   '/forgot-password',
   authRateLimiter,
+  authEmailRateLimiter,
   validateBody(ForgotPasswordRequestSchema),
   async (req, res, next) => {
     try {

@@ -33,6 +33,10 @@ export function createApp() {
           styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com'],
           connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          baseUri: ["'self'"],
+          formAction: ["'self'"],
+          frameAncestors: ["'none'"],
         },
       },
       hsts: env.NODE_ENV === 'production' ? { maxAge: 31536000, includeSubDomains: true } : false,
@@ -72,15 +76,20 @@ export function createApp() {
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: false, limit: '2mb' }));
 
+  const noStore: express.RequestHandler = (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  };
+
   const v1 = express.Router();
   v1.use('/', systemRouter);
-  v1.use('/auth', authRouter);
-  v1.use('/users', usersRouter);
-  v1.use('/scans', scansRouter);
+  v1.use('/auth', noStore, authRouter);
+  v1.use('/users', noStore, usersRouter);
+  v1.use('/scans', noStore, scansRouter);
   v1.use('/products', productsRouter);
   v1.use('/ingredients', ingredientsRouter);
-  v1.use('/favorites', favoritesRouter);
-  v1.use('/admin', adminRouter);
+  v1.use('/favorites', noStore, favoritesRouter);
+  v1.use('/admin', noStore, adminRouter);
 
   app.use('/api/v1', v1);
   // Convenient root-level health probe for container orchestrators

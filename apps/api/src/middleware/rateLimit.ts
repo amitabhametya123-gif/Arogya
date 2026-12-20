@@ -21,6 +21,18 @@ export const authRateLimiter = rateLimit({
   message: { error: { code: 'RATE_LIMITED', message: 'Too many authentication attempts. Please wait and retry.' } },
 });
 
+export const authEmailRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) =>
+    skipInTest() ||
+    !(req.body && typeof req.body === 'object' && typeof req.body.email === 'string'),
+  keyGenerator: (req) => `email:${String(req.body.email).trim().toLowerCase().slice(0, 120)}`,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many attempts for this account. Please wait and retry.' } },
+});
+
 export const scanRateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 40,
