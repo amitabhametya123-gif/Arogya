@@ -1,0 +1,50 @@
+@import './tokens.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Bengali', system-ui, sans-serif;
+    background-color: var(--arogya-canvas);
+    color: var(--arogya-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Fraunces', 'Noto Sans Devanagari', 'Noto Sans Bengali', Georgia, serif;
+    letter-spacing: -0.015em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--arogya-forest-700);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes arogya-scan-sweep {
+  0% {
+    top: 0%;
+    opacity: 0.25;
+  }
+  50% {
+    top: calc(100% - 4px);
+    opacity: 0.85;
+  }
+  100% {
+    top: 0%;
+    opacity: 0.25;
+  }
+}
+
+.scan-sweep-line {
+  animation: arogya-scan-sweep 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-sweep-line {
+    animation: none;
+    opacity: 0.5;
+    top: 50%;
+  }
+}

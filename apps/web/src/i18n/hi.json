@@ -1,0 +1,24 @@
+{
+  "app": {
+    "name": "आरोग्य (AROGYA)",
+    "tagline": "जानें आप क्या उपयोग करते हैं। बेहतर चुनें।"
+  },
+  "actions": {
+    "scanProduct": "उत्पाद फ़ोटो स्कैन करें",
+    "scanProductDesc": "पैकेज के सामने की फ़ोटो से उत्पाद पहचानें।",
+    "scanIngredients": "सामग्री फ़ोटो स्कैन करें",
+    "scanIngredientsDesc": "लेबल से सामग्री सूची और पोषण तालिका का विश्लेषण करें।",
+    "signIn": "साइन इन करें",
+    "getStarted": "खाता बनाएँ",
+    "logout": "साइन आउट"
+  },
+  "nav": {
+    "dashboard": "होम",
+    "history": "इतिहास",
+    "favorites": "पसंदीदा",
+    "compare": "तुलना",
+    "profile": "प्रोफ़ाइल",
+    "settings": "सेटिंग्स",
+    "admin": "एडमिन"
+  }
+}

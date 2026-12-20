@@ -1,0 +1,24 @@
+{
+  "app": {
+    "name": "AROGYA",
+    "tagline": "Know What You Consume. Choose What Is Better."
+  },
+  "actions": {
+    "scanProduct": "Scan Product Photo",
+    "scanProductDesc": "Identify food or cosmetics from front-of-pack photos.",
+    "scanIngredients": "Scan Ingredients Photo",
+    "scanIngredientsDesc": "Analyze an ingredient list and nutrition panel directly from a label.",
+    "signIn": "Sign In",
+    "getStarted": "Create Account",
+    "logout": "Sign Out"
+  },
+  "nav": {
+    "dashboard": "Home",
+    "history": "History",
+    "favorites": "Favorites",
+    "compare": "Compare",
+    "profile": "Profile",
+    "settings": "Settings",
+    "admin": "Admin"
+  }
+}

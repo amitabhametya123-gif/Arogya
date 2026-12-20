@@ -1,0 +1,518 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ProductType {
+  FOOD
+  COSMETIC
+}
+
+enum ProductSource {
+  OFF
+  OBF
+  USER
+  ADMIN
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum ImageKind {
+  FRONT
+  BACK
+  INGREDIENTS
+  NUTRITION
+}
+
+enum NutritionBasis {
+  PER_100G
+  PER_100ML
+  PER_SERVING
+}
+
+enum IngredientKind {
+  FOOD_INGREDIENT
+  ADDITIVE
+  COSMETIC
+}
+
+enum RiskLevel {
+  NONE
+  LOW
+  MODERATE
+  HIGH
+  UNKNOWN
+}
+
+enum EvidenceGrade {
+  STRONG
+  LIMITED
+  CONFLICTING
+  NONE
+}
+
+enum ReferenceDirection {
+  POSITIVE
+  NEUTRAL
+  CONCERN
+  CONTESTED
+}
+
+enum RuleSetStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum ScanKind {
+  PRODUCT
+  INGREDIENTS
+}
+
+enum ScanStatus {
+  UPLOADED
+  PROCESSING
+  NEEDS_REVIEW
+  COMPLETE
+  FAILED
+}
+
+enum SubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum IngredientMatchStatus {
+  MATCHED
+  UNRECOGNIZED
+}
+
+model User {
+  id                  String               @id @default(uuid()) @db.Uuid
+  email               String               @unique
+  passwordHash        String
+  name                String
+  role                Role                 @default(USER)
+  locale              String               @default("en")
+  dietaryPrefs        Json                 @default("{}")
+  retainImages        Boolean              @default(true)
+  failedLoginAttempts Int                  @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  deletedAt           DateTime?
+
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  scans               Scan[]
+  favorites           Favorite[]
+  submissions         ProductSubmission[]  @relation("SubmittedBy")
+  reviewedSubmissions ProductSubmission[]  @relation("ReviewedBy")
+  auditLogs           AuditLog[]
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Brand {
+  id             String    @id @default(uuid()) @db.Uuid
+  name           String
+  normalizedName String
+  aliases        String[]  @default([])
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  products       Product[]
+
+  @@index([normalizedName])
+}
+
+model Product {
+  id                 String             @id @default(uuid()) @db.Uuid
+  type               ProductType
+  name               String
+  normalizedName     String
+  brandId            String?            @db.Uuid
+  category           String
+  subcategory        String?
+  quantity           String?
+  barcode            String?
+  countries          String[]           @default([])
+  source             ProductSource
+  sourceId           String
+  sourceUrl          String?
+  isOrganicCertified Boolean?
+  productForm        String?
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  dataCompleteness   Float              @default(0)
+  lastSyncedAt       DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  brand              Brand?             @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  images             ProductImage[]
+  nutrition          ProductNutrition[]
+  ingredients        ProductIngredient[]
+  matchCandidates    ProductMatchCandidate[]
+  analysisResults    AnalysisResult[]
+  favorites          Favorite[]
+
+  @@unique([source, sourceId])
+  @@index([normalizedName])
+  @@index([type, category])
+  @@index([barcode])
+}
+
+model ProductImage {
+  id         String    @id @default(uuid()) @db.Uuid
+  productId  String    @db.Uuid
+  storageKey String
+  kind       ImageKind @default(FRONT)
+  license    String?
+  sourceUrl  String?
+  createdAt  DateTime  @default(now())
+
+  product    Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+model ProductNutrition {
+  id                       String         @id @default(uuid()) @db.Uuid
+  productId                String         @db.Uuid
+  basis                    NutritionBasis
+  servingSizeG             Float?
+  energyKcal               Float?
+  energyKj                 Float?
+  fat                      Float?
+  saturatedFat             Float?
+  carbs                    Float?
+  sugars                   Float?
+  addedSugars              Float?
+  protein                  Float?
+  fibre                    Float?
+  salt                     Float?
+  sodium                   Float?
+  fruitVegLegumePct        Float?
+  hasNonNutritiveSweeteners Boolean?
+  vitaminsMinerals         Json           @default("{}")
+  provenance               Json           @default("{}")
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
+
+  product                  Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, basis])
+}
+
+model Ingredient {
+  id             String                  @id @default(uuid()) @db.Uuid
+  canonicalName  String                  @unique
+  inciName       String?
+  aliases        String[]                @default([])
+  kind           IngredientKind
+  eNumber        String?
+  insNumber      String?
+  functions      String[]                @default([])
+  allergenTags   String[]                @default([])
+  description    String?
+  isVegan        Boolean?
+  isVegetarian   Boolean?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  productLinks   ProductIngredient[]
+  additive       Additive?
+  cosmeticInfo   CosmeticIngredientInfo?
+  references     IngredientReference[]
+
+  @@index([eNumber])
+  @@index([insNumber])
+}
+
+model ProductIngredient {
+  id           String                @id @default(uuid()) @db.Uuid
+  productId    String                @db.Uuid
+  ingredientId String?               @db.Uuid
+  position     Int
+  rawText      String
+  percentage   Float?
+  status       IngredientMatchStatus @default(MATCHED)
+
+  product      Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient?           @relation(fields: [ingredientId], references: [id], onDelete: SetNull)
+
+  @@index([productId, position])
+}
+
+model Additive {
+  id              String        @id @default(uuid()) @db.Uuid
+  ingredientId    String        @unique @db.Uuid
+  eNumber         String
+  insNumber       String?
+  functionClass   String?
+  riskLevel       RiskLevel     @default(UNKNOWN)
+  regulatoryNotes Json          @default("{}")
+  evidenceGrade   EvidenceGrade @default(NONE)
+
+  ingredient      Ingredient    @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+}
+
+model CosmeticIngredientInfo {
+  id                  String        @id @default(uuid()) @db.Uuid
+  ingredientId        String        @unique @db.Uuid
+  hazardClass         String
+  irritationPotential String        @default("UNKNOWN")
+  allergenFlag        Boolean       @default(false)
+  isFragranceAllergen Boolean       @default(false)
+  regulatoryStatus    String        @default("PERMITTED")
+  restrictions        Json          @default("{}")
+  evidenceGrade       EvidenceGrade @default(NONE)
+  contestedNote       String?
+
+  ingredient          Ingredient    @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+}
+
+model ScientificReference {
+  id           String                @id @default(uuid()) @db.Uuid
+  title        String
+  organization String
+  url          String
+  year         Int
+  summary      String
+  evidenceType String
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  ingredients  IngredientReference[]
+}
+
+model IngredientReference {
+  id          String              @id @default(uuid()) @db.Uuid
+  ingredientId String             @db.Uuid
+  referenceId String              @db.Uuid
+  claim       String
+  direction   ReferenceDirection  @default(NEUTRAL)
+
+  ingredient  Ingredient          @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  reference   ScientificReference @relation(fields: [referenceId], references: [id], onDelete: Cascade)
+
+  @@unique([ingredientId, referenceId])
+}
+
+model ScoringRuleSet {
+  id              String           @id @default(uuid()) @db.Uuid
+  type            ProductType
+  version         String
+  status          RuleSetStatus    @default(DRAFT)
+  changelog       String           @default("")
+  config          Json
+  createdBy       String?          @db.Uuid
+  publishedAt     DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  analysisResults AnalysisResult[]
+
+  @@unique([type, version])
+}
+
+model Scan {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  userId              String                  @db.Uuid
+  kind                ScanKind
+  detectedProductType ProductType?
+  cosmeticForm        String?
+  foodCategoryVariant String?
+  status              ScanStatus              @default(UPLOADED)
+  progressStage       String?
+  failureCode         String?
+  failureMessage      String?
+  metadata            Json                    @default("{}")
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+
+  user                User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  images              ScanImage[]
+  candidates          ProductMatchCandidate[]
+  analysisResults     AnalysisResult[]
+
+  @@index([userId, createdAt])
+}
+
+model ScanImage {
+  id             String     @id @default(uuid()) @db.Uuid
+  scanId         String     @db.Uuid
+  storageKey     String
+  mimeType       String
+  sizeBytes      Int
+  width          Int
+  height         Int
+  sha256         String
+  qualityMetrics Json       @default("{}")
+  deletedAt      DateTime?
+  createdAt      DateTime   @default(now())
+
+  scan           Scan       @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  ocrResult      OcrResult?
+
+  @@index([scanId])
+}
+
+model OcrResult {
+  id             String    @id @default(uuid()) @db.Uuid
+  scanImageId    String    @unique @db.Uuid
+  provider       String
+  modelVersion   String?
+  language       String?
+  rawText        String
+  blocks         Json      @default("[]")
+  editedText     String?
+  structuredData Json?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  scanImage      ScanImage @relation(fields: [scanImageId], references: [id], onDelete: Cascade)
+}
+
+model ProductMatchCandidate {
+  id                String   @id @default(uuid()) @db.Uuid
+  scanId            String   @db.Uuid
+  productId         String   @db.Uuid
+  confidence        Float
+  rank              Int
+  evidence          Json     @default("{}")
+  selected          Boolean  @default(false)
+  rejected          Boolean  @default(false)
+  reviewedByAdminId String?  @db.Uuid
+  reviewNote        String?
+  createdAt         DateTime @default(now())
+
+  scan              Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  product           Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([scanId, rank])
+}
+
+model AnalysisResult {
+  id               String         @id @default(uuid()) @db.Uuid
+  scanId           String?        @db.Uuid
+  productId        String?        @db.Uuid
+  ruleSetId        String         @db.Uuid
+  ruleSetVersion   String
+  totalScore       Float?
+  rating           String
+  subScores        Json           @default("[]")
+  positives        Json           @default("[]")
+  concerns         Json           @default("[]")
+  missingInfo      Json           @default("[]")
+  overrides        Json           @default("[]")
+  allergenNotices  Json           @default("[]")
+  explanation      String
+  calculationSteps Json           @default("[]")
+  dataSources      Json           @default("[]")
+  completeness     Float
+  includeEstimates Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+
+  scan             Scan?          @relation(fields: [scanId], references: [id], onDelete: SetNull)
+  product          Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  ruleSet          ScoringRuleSet @relation(fields: [ruleSetId], references: [id])
+
+  @@index([productId, createdAt])
+  @@index([scanId, createdAt])
+}
+
+model Favorite {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  productId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+model ProductSubmission {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @db.Uuid
+  payload    Json
+  images     String[]         @default([])
+  status     SubmissionStatus @default(PENDING)
+  reviewedBy String?          @db.Uuid
+  reviewNote String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  submitter  User             @relation("SubmittedBy", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer   User?            @relation("ReviewedBy", fields: [reviewedBy], references: [id], onDelete: SetNull)
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @db.Uuid
+  action    String
+  entity    String
+  entityId  String
+  diff      Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model ErrorEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  scope     String
+  code      String
+  message   String
+  context   Json     @default("{}")
+  requestId String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([scope, code])
+}

@@ -1,0 +1,252 @@
+import { createWorker } from 'tesseract.js';
+import { OcrOutput } from '@arogya/shared';
+import { env } from '../../config/env.js';
+import { NotConfiguredError, ProviderError } from '../errors.js';
+import { CircuitBreaker, withRetry } from '../resilience.js';
+
+export interface OcrHints {
+  languages?: string[];
+}
+
+export interface OcrProvider {
+  readonly name: string;
+  readonly configured: boolean;
+  read(image: Buffer, hints?: OcrHints): Promise<OcrOutput>;
+}
+
+/**
+ * Explicit placeholder when no OCR credentials are configured.
+ * Never fabricates text.
+ */
+export class NotConfiguredOcrProvider implements OcrProvider {
+  public readonly name = 'not_configured';
+  public readonly configured = false;
+
+  async read(): Promise<OcrOutput> {
+    throw new NotConfiguredError(
+      'OCR Provider (Google Cloud Vision)',
+      'OCR is not configured on this server. Paste or type the ingredient label text manually, or configure GOOGLE_CLOUD_VISION_API_KEY (see docs/SETUP.md).'
+    );
+  }
+}
+
+/**
+ * Google Cloud Vision DOCUMENT_TEXT_DETECTION adapter supporting English, Hindi, and Bengali hints.
+ */
+export class GoogleCloudVisionOcrProvider implements OcrProvider {
+  public readonly name = 'google_cloud_vision';
+  public readonly configured = true;
+  private readonly breaker = new CircuitBreaker('Google Cloud Vision OCR');
+
+  constructor(private readonly apiKey: string) {}
+
+  async read(image: Buffer, hints?: OcrHints): Promise<OcrOutput> {
+    const languageHints = hints?.languages ?? ['en', 'hi', 'bn'];
+    return this.breaker.execute(() =>
+      withRetry(
+        async () => {
+          const endpoint = `https://vision.googleapis.com/v1/images:annotate?key=${encodeURIComponent(this.apiKey)}`;
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(19_000),
+            body: JSON.stringify({
+              requests: [
+                {
+                  image: { content: image.toString('base64') },
+                  features: [{ type: 'DOCUMENT_TEXT_DETECTION' }],
+                  imageContext: { languageHints },
+                },
+              ],
+            }),
+          });
+
+          if (!res.ok) {
+            throw new ProviderError(
+              this.name,
+              'OCR_HTTP_ERROR',
+              `OCR provider returned HTTP ${res.status}`,
+              res.status
+            );
+          }
+
+          const payload = (await res.json()) as {
+            responses?: Array<{
+              fullTextAnnotation?: {
+                text?: string;
+                pages?: Array<{
+                  property?: { detectedLanguages?: Array<{ languageCode?: string; confidence?: number }> };
+                  blocks?: Array<{
+                    confidence?: number;
+                    paragraphs?: Array<{
+                      words?: Array<{
+                        confidence?: number;
+                        symbols?: Array<{ text?: string }>;
+                        boundingBox?: { vertices?: Array<{ x?: number; y?: number }> };
+                      }>;
+                    }>;
+                  }>;
+                }>;
+              };
+              error?: { message?: string };
+            }>;
+          };
+
+          const first = payload.responses?.[0];
+          if (first?.error?.message) {
+            throw new ProviderError(this.name, 'OCR_API_ERROR', first.error.message);
+          }
+
+          const annotation = first?.fullTextAnnotation;
+          const rawText = annotation?.text ?? '';
+          const detectedLang =
+            annotation?.pages?.[0]?.property?.detectedLanguages?.[0]?.languageCode ?? null;
+
+          const blocks: OcrOutput['blocks'] = [];
+          for (const page of annotation?.pages ?? []) {
+            for (const block of page.blocks ?? []) {
+              for (const paragraph of block.paragraphs ?? []) {
+                for (const word of paragraph.words ?? []) {
+                  const text = (word.symbols ?? []).map((s) => s.text ?? '').join('');
+                  if (!text) continue;
+                  const verts = word.boundingBox?.vertices ?? [];
+                  const xs = verts.map((v) => v.x ?? 0);
+                  const ys = verts.map((v) => v.y ?? 0);
+                  blocks.push({
+                    text,
+                    confidence: typeof word.confidence === 'number' ? word.confidence : 0.7,
+                    bbox:
+                      verts.length >= 2
+                        ? {
+                            x: Math.min(...xs),
+                            y: Math.min(...ys),
+                            width: Math.max(...xs) - Math.min(...xs),
+                            height: Math.max(...ys) - Math.min(...ys),
+                          }
+                        : undefined,
+                  });
+                }
+              }
+            }
+          }
+
+          return {
+            provider: this.name,
+            modelVersion: 'v1:document_text_detection',
+            language: detectedLang,
+            rawText,
+            blocks,
+          };
+        },
+        this.name,
+        {
+          timeoutMs: 20_000,
+          retries: 2,
+          shouldRetry: (err) =>
+            !(err instanceof ProviderError && err.statusCode !== undefined && err.statusCode >= 400 && err.statusCode < 500 && err.statusCode !== 429),
+        }
+      )
+    );
+  }
+}
+
+const ISO_TO_TESS: Record<string, string> = {
+  en: 'eng',
+  hi: 'hin',
+  bn: 'ben',
+};
+
+/**
+ * Free, self-hosted Tesseract.js OCR adapter (Apache-2.0).
+ * Reads real text directly from uploaded label images locally — zero API key required.
+ * Lower accuracy than Cloud Vision on curved or glossy packaging.
+ */
+export class TesseractOcrProvider implements OcrProvider {
+  public readonly name = 'tesseract_js';
+  public readonly configured = true;
+  private readonly defaultLangs: string;
+
+  constructor(defaultLangs = 'eng') {
+    this.defaultLangs = defaultLangs;
+  }
+
+  async read(image: Buffer, hints?: OcrHints): Promise<OcrOutput> {
+    // Use explicitly configured TESSERACT_LANGS unless user opts into additional packs
+    const requested = hints?.languages?.map((l) => ISO_TO_TESS[l] ?? l).filter(Boolean) ?? [];
+    const allowedSet = new Set(this.defaultLangs.split('+').map((s) => s.trim()).filter(Boolean));
+    const langsToUse =
+      requested.filter((l) => allowedSet.has(l)).join('+') || this.defaultLangs || 'eng';
+
+    const worker = await createWorker(langsToUse);
+    try {
+      const { data } = await worker.recognize(image, {}, { blocks: true });
+      const blocks: OcrOutput['blocks'] = [];
+
+      for (const block of data.blocks ?? []) {
+        for (const para of block.paragraphs ?? []) {
+          for (const line of para.lines ?? []) {
+            for (const word of line.words ?? []) {
+              const text = (word.text ?? '').trim();
+              if (!text) continue;
+              const conf =
+                typeof word.confidence === 'number'
+                  ? Math.max(0, Math.min(1, word.confidence / 100))
+                  : 0.6;
+              blocks.push({
+                text,
+                confidence: conf,
+                bbox: word.bbox
+                  ? {
+                      x: word.bbox.x0,
+                      y: word.bbox.y0,
+                      width: Math.max(0, word.bbox.x1 - word.bbox.x0),
+                      height: Math.max(0, word.bbox.y1 - word.bbox.y0),
+                    }
+                  : undefined,
+              });
+            }
+          }
+        }
+      }
+
+      return {
+        provider: this.name,
+        modelVersion: 'tesseract.js:7.0.0',
+        language: langsToUse,
+        rawText: (data.text ?? '').trim(),
+        blocks,
+      };
+    } catch (err) {
+      throw new ProviderError(
+        this.name,
+        'TESSERACT_OCR_ERROR',
+        err instanceof Error ? err.message : 'Local OCR failed'
+      );
+    } finally {
+      await worker.terminate().catch(() => {});
+    }
+  }
+}
+
+let customTestProvider: OcrProvider | null = null;
+
+/** Test-only override helper. Strictly guarded by NODE_ENV === 'test'. */
+export function setTestOcrProvider(provider: OcrProvider | null): void {
+  if (env.NODE_ENV !== 'test') {
+    throw new Error('setTestOcrProvider is strictly restricted to test mode');
+  }
+  customTestProvider = provider;
+}
+
+export function getOcrProvider(): OcrProvider {
+  if (env.NODE_ENV === 'test' && customTestProvider) {
+    return customTestProvider;
+  }
+  if (env.OCR_PROVIDER === 'google_vision' && env.GOOGLE_CLOUD_VISION_API_KEY) {
+    return new GoogleCloudVisionOcrProvider(env.GOOGLE_CLOUD_VISION_API_KEY);
+  }
+  if (env.OCR_PROVIDER === 'tesseract') {
+    return new TesseractOcrProvider(env.TESSERACT_LANGS);
+  }
+  return new NotConfiguredOcrProvider();
+}

@@ -1,0 +1,15 @@
+:root {
+  --arogya-forest-700: #1f5d3a;
+  --arogya-forest-900: #123524;
+  --arogya-mint-300: #a8e0c0;
+  --arogya-mint-50: #eaf7f0;
+  --arogya-canvas: #faf8f3;
+  --arogya-surface: #ffffff;
+  --arogya-ink: #25282a;
+  --arogya-ink-muted: #576065;
+  --arogya-line: #e4e2d9;
+  --arogya-caution: #f2c94c;
+  --arogya-danger: #d64545;
+  --arogya-radius-card: 20px;
+  --arogya-radius-tile: 24px;
+}
