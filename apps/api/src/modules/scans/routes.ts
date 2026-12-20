@@ -552,6 +552,34 @@ scansRouter.post(
         },
       });
 
+      const aiStructured = (meta.aiStructured as { ingredientInsights?: Array<{ name: string; role?: string | null; summary: string; kind?: string }> } | null) ?? null;
+      const aiInsights = aiStructured?.ingredientInsights ?? [];
+
+      const normKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const enrichWithAiNote = (card: (typeof analyzed.ingredientCards)[number]): (typeof analyzed.ingredientCards)[number] => {
+        const subEnriched = card.subIngredients.map(enrichWithAiNote);
+        if (card.description || card.status === 'MATCHED') {
+          return { ...card, subIngredients: subEnriched };
+        }
+        const target = normKey(card.canonicalName ?? card.rawText);
+        const targetHead = normKey((card.canonicalName ?? card.rawText).split('(')[0] ?? '');
+        const match = aiInsights.find((ins) => {
+          const ik = normKey(ins.name);
+          const ih = normKey(ins.name.split('(')[0] ?? '');
+          return (
+            (ik && (ik === target || ik === targetHead)) ||
+            (ih && (ih === targetHead || targetHead.includes(ih) || ih.includes(targetHead)))
+          );
+        });
+        return {
+          ...card,
+          aiSummary: match?.summary ?? null,
+          aiRole: match?.role ?? null,
+          subIngredients: subEnriched,
+        };
+      };
+      const enrichedCards = analyzed.ingredientCards.map(enrichWithAiNote);
+
       await prisma.scan.update({
         where: { id: scan.id },
         data: {
@@ -563,7 +591,8 @@ scansRouter.post(
           metadata: {
             ...meta,
             editedText: finalText,
-            ingredientCards: analyzed.ingredientCards,
+            organicClaimConfirmed: Boolean(req.body.organicClaimConfirmed ?? meta.organicClaimConfirmed),
+            ingredientCards: enrichedCards,
             contains: analyzed.contains,
             mayContain: analyzed.mayContain,
           } as object,
@@ -591,7 +620,7 @@ scansRouter.post(
         savedId: saved.id,
         productType,
         analysis: analyzed.result,
-        ingredientCards: analyzed.ingredientCards,
+        ingredientCards: enrichedCards,
         contains: analyzed.contains,
         mayContain: analyzed.mayContain,
       });

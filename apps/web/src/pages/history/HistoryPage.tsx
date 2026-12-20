@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { api, ApiError } from '../../lib/api.js';
 import { formatDate } from '../../lib/formatters.js';
 import { RatingBadge } from '../../components/domain/ScorePrimitives.js';
-import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, Tabs } from '../../components/ui/index.js';
+import { Button, Card, EmptyState, ErrorState, Skeleton, Tabs } from '../../components/ui/index.js';
 
 export function HistoryPage() {
   const qc = useQueryClient();
@@ -21,6 +21,7 @@ export function HistoryPage() {
           kind: 'PRODUCT' | 'INGREDIENTS';
           status: string;
           createdAt: string;
+          metadata?: { brandName?: string | null; productName?: string | null } | null;
           analysisResults?: Array<{
             totalScore: number | null;
             rating: string;
@@ -45,7 +46,7 @@ export function HistoryPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-semibold text-forest-900">Scan History</h1>
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Scan History</h1>
         <p className="mt-1 text-sm text-ink-muted">Re-open or permanently delete any previous scan and its uploaded images.</p>
       </div>
 
@@ -71,7 +72,7 @@ export function HistoryPage() {
           description="Start a product or ingredients scan to build your history."
         />
       ) : (
-        <div className="space-y-3">
+        <Card className="divide-y divide-line overflow-hidden p-0">
           {query.data?.items.map((scan) => {
             const latest = scan.analysisResults?.[0];
             const dest =
@@ -84,20 +85,26 @@ export function HistoryPage() {
                 : `/app/scan/${scan.id}/ingredients`;
 
             return (
-              <Card key={scan.id} className="flex flex-wrap items-center justify-between gap-4 p-4">
+              <div key={scan.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-subtle/50">
                 <Link to={dest} className="min-w-0 flex-1">
-                  <p className="truncate text-base font-semibold text-ink">
+                  <p className="truncate text-sm font-medium text-ink">
                     {latest?.product?.name ??
-                      (scan.kind === 'PRODUCT' ? 'Product Photo Scan' : 'Ingredients Label Scan')}
+                      ([scan.metadata?.brandName, scan.metadata?.productName].filter(Boolean).join(' ').trim() ||
+                        (scan.kind === 'PRODUCT' ? 'Product Photo Scan' : 'Ingredients Label Scan'))}
                   </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-                    <Badge tone="neutral">{scan.kind}</Badge>
-                    <span>{scan.status}</span>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-subtle">
+                    <span>{scan.kind === 'PRODUCT' ? 'Product' : 'Ingredients'}</span>
+                    <span>· {scan.status.replace('_', ' ')}</span>
                     <span>· {formatDate(scan.createdAt)}</span>
                   </div>
                 </Link>
                 <div className="flex items-center gap-3">
                   {latest ? <RatingBadge rating={latest.rating} size="sm" /> : null}
+                  {latest?.totalScore != null ? (
+                    <span className="w-8 text-right tabular-nums text-sm font-semibold text-ink">
+                      {Math.round(latest.totalScore)}
+                    </span>
+                  ) : null}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -107,10 +114,10 @@ export function HistoryPage() {
                     <Trash2 className="h-4 w-4 text-ink-muted hover:text-danger" />
                   </Button>
                 </div>
-              </Card>
+              </div>
             );
           })}
-        </div>
+        </Card>
       )}
     </div>
   );

@@ -32,16 +32,16 @@ function DatabaseStatusBanner() {
 }
 
 function passwordStrength(pw: string): { label: string; color: string; pct: number } {
-  if (!pw) return { label: '', color: '#E4E2D9', pct: 0 };
+  if (!pw) return { label: '', color: 'var(--track)', pct: 0 };
   let score = 0;
   if (pw.length >= 8) score++;
   if (/[A-Z]/.test(pw)) score++;
   if (/[0-9]/.test(pw)) score++;
   if (/[^A-Za-z0-9]/.test(pw)) score++;
-  if (score <= 1) return { label: 'Weak', color: '#D64545', pct: 25 };
-  if (score === 2) return { label: 'Fair', color: '#F2C94C', pct: 55 };
-  if (score === 3) return { label: 'Good', color: '#4DAA7A', pct: 80 };
-  return { label: 'Strong', color: '#1F5D3A', pct: 100 };
+  if (score <= 1) return { label: 'Weak', color: 'var(--danger)', pct: 25 };
+  if (score === 2) return { label: 'Fair', color: 'var(--caution)', pct: 55 };
+  if (score === 3) return { label: 'Good', color: 'var(--mint-500)', pct: 80 };
+  return { label: 'Strong', color: 'var(--forest-700)', pct: 100 };
 }
 
 export function LoginPage() {
@@ -83,7 +83,7 @@ export function LoginPage() {
     <div className="mx-auto max-w-md px-4 py-14">
       <DatabaseStatusBanner />
       <Card className="p-7">
-        <h1 className="font-display text-3xl font-semibold text-forest-900">Sign in</h1>
+        <h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl">Sign in</h1>
         <p className="mt-1 text-sm text-ink-muted">Continue analyzing products and ingredient labels.</p>
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
@@ -119,10 +119,10 @@ export function LoginPage() {
         </form>
 
         <div className="mt-5 flex items-center justify-between text-xs text-ink-muted">
-          <Link to="/forgot-password" className="hover:text-forest-700 hover:underline">
+          <Link to="/forgot-password" className="hover:text-accent hover:underline">
             Forgot password?
           </Link>
-          <Link to="/register" className="font-medium text-forest-700 hover:underline">
+          <Link to="/register" className="font-medium text-accent hover:underline">
             Create an account
           </Link>
         </div>
@@ -164,7 +164,7 @@ export function RegisterPage() {
     <div className="mx-auto max-w-md px-4 py-14">
       <DatabaseStatusBanner />
       <Card className="p-7">
-        <h1 className="font-display text-3xl font-semibold text-forest-900">Create account</h1>
+        <h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl">Create account</h1>
         <p className="mt-1 text-sm text-ink-muted">Save scans, set allergen alerts, and compare products.</p>
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
@@ -194,7 +194,7 @@ export function RegisterPage() {
             />
             {pw ? (
               <div className="mt-1.5 space-y-1">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/5">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-track">
                   <div
                     className="h-full transition-all"
                     style={{ width: `${strength.pct}%`, backgroundColor: strength.color }}
@@ -219,7 +219,7 @@ export function RegisterPage() {
 
         <p className="mt-5 text-center text-xs text-ink-muted">
           Already have an account?{' '}
-          <Link to="/login" className="font-medium text-forest-700 hover:underline">
+          <Link to="/login" className="font-medium text-accent hover:underline">
             Sign in
           </Link>
         </p>
@@ -249,7 +249,7 @@ export function ForgotPasswordPage() {
   return (
     <div className="mx-auto max-w-md px-4 py-14">
       <Card className="p-7">
-        <h1 className="font-display text-2xl font-semibold text-forest-900">Reset password</h1>
+        <h1 className="font-display text-2xl font-semibold text-ink">Reset password</h1>
         <p className="mt-1 text-sm text-ink-muted">Enter your email to request a reset link.</p>
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
           <Input type="email" placeholder="you@example.com" {...register('email')} />
@@ -259,10 +259,10 @@ export function ForgotPasswordPage() {
             Send reset instructions
           </Button>
           {message ? (
-            <p className="rounded-xl bg-mint-50 p-3 text-xs text-forest-900">{message}</p>
+            <p className="rounded-lg border border-accent-border bg-accent-soft p-3 text-xs text-accent">{message}</p>
           ) : null}
         </form>
-        <Link to="/login" className="mt-4 inline-block text-xs text-forest-700 hover:underline">
+        <Link to="/login" className="mt-4 inline-block text-xs text-accent hover:underline">
           ← Back to sign in
         </Link>
       </Card>
@@ -291,7 +291,7 @@ export function ResetPasswordPage() {
   return (
     <div className="mx-auto max-w-md px-4 py-14">
       <Card className="p-7">
-        <h1 className="font-display text-2xl font-semibold text-forest-900">Set new password</h1>
+        <h1 className="font-display text-2xl font-semibold text-ink">Set new password</h1>
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
           <div>
             <Input placeholder="Reset token" {...register('token')} />
@@ -302,7 +302,7 @@ export function ResetPasswordPage() {
             {errors.password ? <p className="mt-1 text-xs text-danger">{errors.password.message}</p> : null}
           </div>
           {err ? <p role="alert" className="rounded-xl bg-danger-bg px-3 py-2 text-xs text-danger-ink">{err}</p> : null}
-          {status ? <p className="rounded-xl bg-mint-50 p-3 text-xs text-forest-900">{status}</p> : null}
+          {status ? <p className="rounded-lg border border-accent-border bg-accent-soft p-3 text-xs text-accent">{status}</p> : null}
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             Update password
           </Button>

@@ -17,7 +17,35 @@ export interface ParsedIngredientList {
 
 const E_NUMBER_REGEX = /\bE\s*[-–]?\s*(\d{3,4}[a-z]?)\b/gi;
 const INS_NUMBER_REGEX = /\bINS\s*[-–]?\s*(\d{3,4}[a-z]?)\b/gi;
+const ADDITIVE_PAREN_CODES_REGEX =
+  /\b(?:acidity\s+regulators?|emulsifi?ers?|colours?|colors?|preservatives?|stabilis?ers?|flavo?ur\s+enhancers?|antioxidants?|thickeners?|humectants?|sweeteners?|raising\s+agents?|anti[\s-]?caking\s+agents?|firming\s+agents?|glazing\s+agents?|sequestrants?|foaming\s+agents?|gelling\s+agents?)\s*\(\s*([0-9a-z,\s/&and]+)\s*\)/gi;
 const PERCENT_REGEX = /\(?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*%\s*\)?/;
+
+/**
+ * Unwraps unmatched "(" characters (common in crowdsourced Open Food Facts typos like
+ * "Cereal Products(61%)(Rice Meal(42%),Corn Meal(19%),Edible oil(...)") so the whole
+ * ingredient statement doesn't collapse into a single unreadable item.
+ */
+function repairUnbalancedParens(input: string): string {
+  const stack: number[] = [];
+  const chars = input.split('');
+  for (let i = 0; i < chars.length; i++) {
+    if (chars[i] === '(') {
+      stack.push(i);
+    } else if (chars[i] === ')') {
+      if (stack.length > 0) {
+        stack.pop();
+      } else {
+        chars[i] = ' ';
+      }
+    }
+  }
+  // Replace remaining unclosed "(" with ", " so nested items become cleanly readable
+  for (const idx of stack) {
+    chars[idx] = ',';
+  }
+  return chars.join('').replace(/\s*,\s*,+/g, ', ').replace(/\s+/g, ' ').trim();
+}
 
 /**
  * Splits a string on top-level commas/semicolons while respecting nested parentheses/brackets.
@@ -58,6 +86,14 @@ function extractCodes(text: string): { eNumbers: string[]; insNumbers: string[] 
   }
   for (const match of text.matchAll(INS_NUMBER_REGEX)) {
     if (match[1]) insSet.add(`INS ${match[1].toLowerCase()}`);
+  }
+  // Indian labels frequently write "Acidity Regulators (330, 296, 334)" or "Flavour Enhancers (627&631)"
+  for (const match of text.matchAll(ADDITIVE_PAREN_CODES_REGEX)) {
+    const inner = match[1];
+    if (!inner) continue;
+    for (const codeMatch of inner.matchAll(/\b([1-9]\d{2,3}[a-z]?)\b/gi)) {
+      if (codeMatch[1]) insSet.add(`INS ${codeMatch[1].toLowerCase()}`);
+    }
   }
 
   return {
@@ -115,10 +151,17 @@ function parseListRecursive(rawList: string): ParsedIngredientItem[] {
     const { eNumbers, insNumbers } = extractCodes(cleanedToken);
     const { head, inner } = extractParenthetical(cleanedToken);
 
-    // Check if parenthetical is purely a percentage or additive code
+    // Check if parenthetical is purely a percentage or additive code (including bare Indian INS codes like "(330)")
     const innerIsPercentOnly = inner !== null && /^\d{1,3}(?:[.,]\d{1,2})?\s*%$/.test(inner.trim());
+    const innerIsBareInsCode = inner !== null && /^[1-9]\d{2,3}[a-z]?$/i.test(inner.trim());
     const innerIsCodeOnly =
-      inner !== null && /^(?:E|INS)\s*[-–]?\s*\d{3,4}[a-z]?$/i.test(inner.trim());
+      inner !== null &&
+      (/^(?:E|INS)\s*[-–]?\s*\d{3,4}[a-z]?$/i.test(inner.trim()) || innerIsBareInsCode);
+
+    if (innerIsBareInsCode && inner) {
+      const code = `INS ${inner.trim().toLowerCase()}`;
+      if (!insNumbers.includes(code)) insNumbers.push(code);
+    }
 
     let nameSource = head;
     let percentage: number | null = null;
@@ -199,6 +242,17 @@ export function parseIngredientList(rawInput: string): ParsedIngredientList {
     }
     working = working.replace(containsMatch[0], ' ').trim();
   }
+
+  // Strip common Indian pack footnote explanations glued to the end of ingredient lists
+  working = working
+    .replace(/\*\s*as\s+flavo?uring\s+agent\.?/gi, ' ')
+    .replace(/~+\s*contains\s+[^.;]+\.?/gi, ' ')
+    .replace(/allergen\s+(?:advice|information|info)\s*[:\-–]?\s*[^.;]*\.?/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Repair unbalanced parentheses (common in crowdsourced OFF records)
+  working = repairUnbalancedParens(working);
 
   const items = parseListRecursive(working);
 

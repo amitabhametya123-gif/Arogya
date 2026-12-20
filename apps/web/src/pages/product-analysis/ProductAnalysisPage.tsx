@@ -160,7 +160,7 @@ export function ProductAnalysisPage() {
       <Card className="p-6">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex items-start gap-4">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-canvas text-xs font-medium text-ink-subtle">
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-subtle text-xs font-medium text-ink-subtle">
               {imgUrl ? (
                 <img
                   src={imgUrl}
@@ -177,7 +177,7 @@ export function ProductAnalysisPage() {
                 {product.brand?.name ?? product.category}
                 {product.quantity ? ` · ${product.quantity}` : ''}
               </p>
-              <h1 className="font-display text-2xl font-semibold text-forest-900 sm:text-3xl">
+              <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
                 {product.name}
               </h1>
               <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -187,7 +187,7 @@ export function ProductAnalysisPage() {
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" onClick={addFavorite}>
-                  {favSaved ? <Check className="h-3.5 w-3.5 text-forest-700" /> : <Heart className="h-3.5 w-3.5" />}
+                  {favSaved ? <Check className="h-3.5 w-3.5 text-accent" /> : <Heart className="h-3.5 w-3.5" />}
                   {favSaved ? 'Saved' : 'Save favorite'}
                 </Button>
                 <Link to={`/app/products/${product.id}/alternatives`}>
@@ -219,12 +219,12 @@ export function ProductAnalysisPage() {
             <button
               type="button"
               onClick={() => setShowCalc((v) => !v)}
-              className="text-xs font-semibold text-forest-700 hover:underline"
+              className="text-xs font-semibold text-accent hover:underline"
             >
               {showCalc ? 'Hide' : 'Show'} “How this score was calculated”
             </button>
             {showCalc ? (
-              <ul className="space-y-1 rounded-xl border border-line bg-canvas p-3 text-xs text-ink-muted">
+              <ul className="space-y-1 rounded-lg border border-line bg-subtle/60 p-3 text-xs text-ink-muted">
                 {analysis.calculationSteps.map((s, i) => (
                   <li key={i}>• {s}</li>
                 ))}
@@ -239,7 +239,7 @@ export function ProductAnalysisPage() {
                   <XAxis type="number" domain={[0, 100]} hide />
                   <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 12 }} />
                   <Tooltip />
-                  <Bar dataKey="score" fill="#1F5D3A" radius={[0, 8, 8, 0]} />
+                  <Bar dataKey="score" fill="var(--forest-700)" radius={[0, 6, 6, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -379,7 +379,7 @@ export function ProductAnalysisPage() {
             href={safeSourceUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-forest-700 hover:underline"
+            className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
           >
             View original record <ExternalLink className="h-3 w-3" />
           </a>

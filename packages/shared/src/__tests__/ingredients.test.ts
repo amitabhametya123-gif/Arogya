@@ -53,6 +53,18 @@ describe('Ingredient parser', () => {
     expect(parsed.contains).toEqual(['wheat', 'milk']);
     expect(parsed.mayContain).toEqual(['peanuts', 'tree nuts']);
   });
+
+  it('repairs unbalanced parentheses and extracts multi-code bare Indian INS additives', () => {
+    const raw =
+      'Cereal Products(61%)(Rice Meal(42%),Corn Meal(19%),Edible vegetable oil(palmolein,sesame oil),*Seasoning(spices,iodised salt,acidity regulators(330,296,334),emulsifier(414),flavour enhancers(627&631)),Gram meal(3%) *as flavouring agent . ~contains onion and garlic';
+    const parsed = parseIngredientList(raw);
+    expect(parsed.items.length).toBeGreaterThanOrEqual(5);
+    const seasoning = parsed.items.find((i) => /seasoning/i.test(i.rawText));
+    expect(seasoning).toBeDefined();
+    expect(seasoning?.insNumbers).toEqual(
+      expect.arrayContaining(['INS 330', 'INS 296', 'INS 334', 'INS 414', 'INS 627', 'INS 631'])
+    );
+  });
 });
 
 describe('Ingredient normalizer', () => {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../lib/api.js';
 import { useAuth } from '../../lib/auth.js';
+import { ThemeSegmentedControl } from '../../lib/theme.js';
 import i18n from '../../i18n/index.js';
 import { Button, Card, Modal } from '../../components/ui/index.js';
 
@@ -58,9 +59,17 @@ export function SettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-semibold text-forest-900">Settings &amp; Privacy</h1>
-        <p className="mt-1 text-sm text-ink-muted">Language, image retention, personal data export, and account deletion.</p>
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Settings &amp; Privacy</h1>
+        <p className="mt-1 text-sm text-ink-muted">Appearance, language, image retention, personal data export, and account deletion.</p>
       </div>
+
+      <Card className="flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-base font-semibold text-ink">Appearance</h2>
+          <p className="text-xs text-ink-muted">Follow your browser theme automatically or choose Light / Dark.</p>
+        </div>
+        <ThemeSegmentedControl />
+      </Card>
 
       <Card className="space-y-5 p-6">
         <div>
@@ -71,7 +80,7 @@ export function SettingsPage() {
             id="settings-lang"
             value={locale}
             onChange={(e) => setLocale(e.target.value)}
-            className="rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
+            className="rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm text-ink focus:border-accent focus:outline-none"
           >
             <option value="en">English</option>
             <option value="hi">हिन्दी (Hindi — scaffolded)</option>
@@ -99,7 +108,7 @@ export function SettingsPage() {
             {error}
           </p>
         ) : null}
-        {saved ? <p className="text-xs font-medium text-forest-700">Settings updated.</p> : null}
+        {saved ? <p className="text-xs font-medium text-accent">Settings updated.</p> : null}
         <Button onClick={saveSettings}>Save settings</Button>
       </Card>
 

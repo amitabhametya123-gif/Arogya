@@ -38,7 +38,7 @@ export function ComparePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-semibold text-forest-900">Compare Products</h1>
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Compare Products</h1>
         <p className="mt-1 text-sm text-ink-muted">Select 2 to 4 products to compare scores, completeness, and nutrition side by side.</p>
       </div>
 
@@ -74,7 +74,7 @@ export function ComparePage() {
                   type="button"
                   aria-label={`Remove ${s.name}`}
                   onClick={() => setSelected(selected.filter((x) => x.id !== s.id))}
-                  className="ml-1 rounded-full p-0.5 hover:bg-black/10"
+                  className="ml-1 rounded-full p-0.5 hover:bg-ink/10"
                 >
                   <X className="h-3 w-3" />
                 </button>

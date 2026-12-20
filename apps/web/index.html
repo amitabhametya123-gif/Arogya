@@ -3,9 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="AROGYA — Know What You Consume. Choose What Is Better. AI-assisted food and cosmetic product analysis with transparent, source-backed scoring." />
-    <meta name="theme-color" content="#1F5D3A" />
+    <meta name="description" content="AROGYA — Know What You Consume. Food and cosmetic label scanner with transparent scoring for India." />
+    <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#101312" media="(prefers-color-scheme: dark)" />
     <title>AROGYA — Know What You Consume</title>
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('arogya-theme') || 'system';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var dark = mode === 'dark' || (mode === 'system' && prefersDark);
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

@@ -36,7 +36,7 @@ describe('Core domain UI components', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '75');
   });
 
-  it('displays UNRECOGNIZED badge and No reference on file without inventing explanations', () => {
+  it('displays Not in database yet badge and No reference on file without inventing explanations', () => {
     render(
       <IngredientCard
         item={{
@@ -47,7 +47,7 @@ describe('Core domain UI components', () => {
         }}
       />
     );
-    expect(screen.getByText('UNRECOGNIZED')).toBeInTheDocument();
+    expect(screen.getByText('Not in database yet')).toBeInTheDocument();
     expect(screen.getByText(NO_REFERENCE_TEXT)).toBeInTheDocument();
   });
 

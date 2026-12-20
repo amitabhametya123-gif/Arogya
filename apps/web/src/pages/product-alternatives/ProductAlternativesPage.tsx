@@ -39,10 +39,10 @@ export function ProductAlternativesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link to={`/app/products/${id}/analysis`} className="text-xs font-medium text-forest-700 hover:underline">
+        <Link to={`/app/products/${id}/analysis`} className="text-xs font-medium text-accent hover:underline">
           ← Back to {query.data.baseProduct.name}
         </Link>
-        <h1 className="mt-1 font-display text-3xl font-semibold text-forest-900">
+        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
           Comparable Better Alternatives
         </h1>
         <p className="mt-1 text-sm text-ink-muted">

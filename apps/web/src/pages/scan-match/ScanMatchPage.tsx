@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError } from '../../lib/api.js';
 import { CandidateCard } from '../../components/domain/ScannerAndProduct.js';
-import { IntegrationNotice } from '../../components/domain/ScorePrimitives.js';
+import { IntegrationNotice, ScanProcessingCard } from '../../components/domain/ScorePrimitives.js';
 import { Button, Card, EmptyState, ErrorState, Input, Modal, Skeleton, Textarea } from '../../components/ui/index.js';
 
 interface ScanDetail {
@@ -40,6 +41,7 @@ export function ScanMatchPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [showOthers, setShowOthers] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [manualQuery, setManualQuery] = useState('');
   const [showSubmitModal, setShowSubmitModal] = useState(false);
@@ -56,7 +58,7 @@ export function ScanMatchPage() {
     queryKey: ['scan', id],
     queryFn: () => api.get<ScanDetail>(`/scans/${id}`),
     refetchInterval: (q) =>
-      q.state.data && ['UPLOADED', 'PROCESSING'].includes(q.state.data.status) ? 1500 : false,
+      q.state.data && ['UPLOADED', 'PROCESSING'].includes(q.state.data.status) ? 800 : false,
   });
 
   const searchQuery = useQuery({
@@ -123,24 +125,61 @@ export function ScanMatchPage() {
 
   const scan = scanQuery.data;
 
+  // Prefer the best match with highest confidence, then most complete data, then explicit pack size
+  const sortedCandidates = [...scan.candidates].sort((a, b) => {
+    if (Math.abs(b.confidence - a.confidence) > 0.02) return b.confidence - a.confidence;
+    const compDiff = (b.product.dataCompleteness ?? 0) - (a.product.dataCompleteness ?? 0);
+    if (compDiff !== 0) return compDiff;
+    const aHasSize = a.product.quantity ? 1 : 0;
+    const bHasSize = b.product.quantity ? 1 : 0;
+    return bHasSize - aHasSize;
+  });
+
+  const topCandidate = sortedCandidates[0] ?? null;
+  const otherCandidates = sortedCandidates.slice(1);
+  const normName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const topNorm = topCandidate ? normName(topCandidate.product.name) : '';
+  const allSameName =
+    topCandidate !== null &&
+    otherCandidates.length > 0 &&
+    otherCandidates.every((c) => normName(c.product.name) === topNorm);
+  const hasClearSingleChoice =
+    topCandidate !== null &&
+    (scan.metadata?.matchDecision === 'LIKELY_MATCH' ||
+      otherCandidates.length === 0 ||
+      allSameName);
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-semibold text-forest-900">
-          Identification Results
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+          {['UPLOADED', 'PROCESSING'].includes(scan.status)
+            ? 'Checking your photo…'
+            : hasClearSingleChoice
+            ? 'Is this your product?'
+            : sortedCandidates.length > 1
+            ? 'Which product is this?'
+            : 'Product match'}
         </h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Confirm the exact product below before AROGYA computes the analysis.
+          {hasClearSingleChoice
+            ? 'Tap below to view its score, ingredients, and daily takeaway.'
+            : sortedCandidates.length > 1
+            ? 'Pick the closest match to view its full report.'
+            : 'Search below or scan the back-of-pack ingredients label instead.'}
         </p>
       </div>
 
       {['UPLOADED', 'PROCESSING'].includes(scan.status) ? (
-        <Card className="relative overflow-hidden p-8 text-center">
-          <div className="scan-sweep-line pointer-events-none absolute inset-x-0 top-0 h-1 bg-forest-700" />
-          <p className="text-base font-medium text-forest-900">
-            Processing scan ({scan.progressStage ?? scan.status})…
-          </p>
-        </Card>
+        <ScanProcessingCard
+          title="Identifying your product…"
+          stage={scan.progressStage}
+          steps={[
+            { key: 'checking_quality', label: 'Checking photo quality & orientation' },
+            { key: 'identifying_product', label: 'Reading pack branding & matching databases' },
+            { key: 'awaiting_confirmation', label: 'Finding the best match' },
+          ]}
+        />
       ) : null}
 
       {scan.failureMessage ? (
@@ -152,17 +191,54 @@ export function ScanMatchPage() {
 
       {error ? <ErrorState message={error} onRetry={() => setError(null)} /> : null}
 
-      {scan.candidates.length > 0 ? (
+      {sortedCandidates.length > 0 ? (
         <div className="space-y-3">
-          {scan.candidates.map((c, idx) => (
+          {topCandidate ? (
             <CandidateCard
-              key={c.id}
-              candidate={c}
-              isLikely={scan.metadata?.matchDecision === 'LIKELY_MATCH' && idx === 0}
-              busy={confirming === c.productId}
-              onConfirm={() => confirmProduct(c.productId)}
+              candidate={topCandidate}
+              isPrimary
+              busy={confirming === topCandidate.productId}
+              onConfirm={() => confirmProduct(topCandidate.productId)}
             />
-          ))}
+          ) : null}
+
+          {otherCandidates.length > 0 && hasClearSingleChoice ? (
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowOthers((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
+              >
+                {showOthers ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                {allSameName
+                  ? `Wrong pack size? See ${otherCandidates.length} other ${otherCandidates.length === 1 ? 'listing' : 'listings'}`
+                  : `Not this one? See ${otherCandidates.length} other ${otherCandidates.length === 1 ? 'match' : 'matches'}`}
+              </button>
+              {showOthers ? (
+                <div className="space-y-2.5">
+                  {otherCandidates.map((c) => (
+                    <CandidateCard
+                      key={c.id}
+                      candidate={c}
+                      busy={confirming === c.productId}
+                      onConfirm={() => confirmProduct(c.productId)}
+                    />
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : otherCandidates.length > 0 ? (
+            <div className="space-y-2.5">
+              {otherCandidates.map((c) => (
+                <CandidateCard
+                  key={c.id}
+                  candidate={c}
+                  busy={confirming === c.productId}
+                  onConfirm={() => confirmProduct(c.productId)}
+                />
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : !['UPLOADED', 'PROCESSING'].includes(scan.status) ? (
         <EmptyState
@@ -196,7 +272,7 @@ export function ScanMatchPage() {
                     prev.toLowerCase().includes(kw.toLowerCase()) ? prev : `${prev} ${kw}`.trim()
                   )
                 }
-                className="rounded-full border border-mint-300 bg-mint-50 px-2.5 py-0.5 text-xs font-medium text-forest-900 hover:bg-mint-100"
+                className="rounded-md border border-accent-border bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent transition-colors hover:bg-mint-100"
               >
                 + {kw}
               </button>
@@ -240,7 +316,7 @@ export function ScanMatchPage() {
       <Modal open={showSubmitModal} title="Submit Unknown Product" onClose={() => setShowSubmitModal(false)}>
         {subSaved ? (
           <div className="space-y-4">
-            <p className="text-sm text-forest-700">
+            <p className="text-sm text-accent">
               Thank you! Your submission is queued for admin review. No unverified product was added live.
             </p>
             <Button onClick={() => setShowSubmitModal(false)}>Close</Button>

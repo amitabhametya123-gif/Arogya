@@ -14,6 +14,7 @@ interface ScanRow {
   kind: 'PRODUCT' | 'INGREDIENTS';
   status: string;
   createdAt: string;
+  metadata?: { brandName?: string | null; productName?: string | null } | null;
   analysisResults?: Array<{
     totalScore: number | null;
     rating: string;
@@ -67,55 +68,16 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      {/* Two large scan tiles remain the dominant actions at the top */}
-      <section className="grid gap-4 sm:grid-cols-2" aria-label="Primary scan actions">
-        <Link
-          to="/app/scan/product"
-          className="group flex flex-col justify-between rounded-tile bg-forest-700 p-6 text-white shadow-elevated transition-transform hover:-translate-y-0.5 hover:bg-forest-900"
-        >
-          <div className="flex items-start justify-between gap-4">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15">
-              <Camera className="h-6 w-6" aria-hidden="true" />
-            </span>
-            <ArrowRight className="h-5 w-5 text-mint-300 transition-transform group-hover:translate-x-1" />
-          </div>
-          <div className="mt-5">
-            <h2 className="font-display text-2xl font-semibold">Scan Product Photo</h2>
-            <p className="mt-1 text-sm text-white/85">
-              Identify packaged food or cosmetics from front-of-pack photos.
-            </p>
-          </div>
-        </Link>
-
-        <Link
-          to="/app/scan/ingredients"
-          className="group flex flex-col justify-between rounded-tile border border-forest-700/25 bg-white p-6 text-forest-900 shadow-elevated transition-transform hover:-translate-y-0.5 hover:border-forest-700"
-        >
-          <div className="flex items-start justify-between gap-4">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-mint-50 text-forest-700">
-              <ScanText className="h-6 w-6" aria-hidden="true" />
-            </span>
-            <ArrowRight className="h-5 w-5 text-forest-700 transition-transform group-hover:translate-x-1" />
-          </div>
-          <div className="mt-5">
-            <h2 className="font-display text-2xl font-semibold">Scan Ingredients Photo</h2>
-            <p className="mt-1 text-sm text-ink-muted">
-              Analyze an ingredient list and nutrition panel directly from any label.
-            </p>
-          </div>
-        </Link>
-      </section>
-
       {/* Greeting & Search */}
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-forest-900">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             Hello, {user?.name?.split(' ')[0] ?? 'there'}
           </h1>
-          <p className="text-sm text-ink-muted">
+          <p className="mt-1 text-sm text-ink-muted">
             {avgScore !== null
-              ? `Recent scan average: ${avgScore}/100 across ${scoredValues.length} scored items.`
-              : 'Search verified databases or start your first photo scan above.'}
+              ? `Recent average: ${avgScore}/100 across ${scoredValues.length} scored items.`
+              : 'Search products or start a photo scan below.'}
           </p>
         </div>
         <div className="relative w-full sm:max-w-xs">
@@ -131,10 +93,49 @@ export function DashboardPage() {
         </div>
       </section>
 
+      {/* Primary scan actions — crisp, grounded, no bounce */}
+      <section className="grid gap-3.5 sm:grid-cols-2" aria-label="Primary scan actions">
+        <Link
+          to="/app/scan/product"
+          className="group flex flex-col justify-between rounded-card bg-forest-700 p-6 text-white transition-colors hover:bg-forest-800"
+        >
+          <div className="flex items-center justify-between">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/15">
+              <Camera className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <ArrowRight className="h-4 w-4 text-white/75 transition-transform group-hover:translate-x-0.5" />
+          </div>
+          <div className="mt-5">
+            <h2 className="font-display text-xl font-semibold">Scan Product Photo</h2>
+            <p className="mt-1 text-sm text-white/80">
+              Identify packaged food or cosmetics from front-of-pack photos.
+            </p>
+          </div>
+        </Link>
+
+        <Link
+          to="/app/scan/ingredients"
+          className="group flex flex-col justify-between rounded-card border border-line bg-surface p-6 text-ink transition-colors hover:border-accent"
+        >
+          <div className="flex items-center justify-between">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-subtle text-accent">
+              <ScanText className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <ArrowRight className="h-4 w-4 text-ink-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-accent" />
+          </div>
+          <div className="mt-5">
+            <h2 className="font-display text-xl font-semibold">Scan Ingredients Photo</h2>
+            <p className="mt-1 text-sm text-ink-muted">
+              Analyze an ingredient list and nutrition panel directly from any label.
+            </p>
+          </div>
+        </Link>
+      </section>
+
       {/* Search results when active */}
       {searchTerm.trim().length >= 2 ? (
         <section className="space-y-3">
-          <h2 className="text-base font-semibold text-ink">Search results</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">Search results</h2>
           {searchQuery.isLoading ? (
             <div className="grid gap-3 sm:grid-cols-2">
               <Skeleton className="h-24" />
@@ -155,18 +156,18 @@ export function DashboardPage() {
         </section>
       ) : null}
 
-      {/* Recent Scans */}
+      {/* Recent Scans — clean ledger list */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl font-semibold text-forest-900">Recent Scans</h2>
-          <Link to="/app/history" className="text-xs font-medium text-forest-700 hover:underline">
+          <h2 className="font-display text-xl font-semibold text-ink">Recent scans</h2>
+          <Link to="/app/history" className="text-xs font-medium text-accent hover:underline">
             View all →
           </Link>
         </div>
         {scansQuery.isLoading ? (
           <div className="space-y-2">
-            <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
+            <Skeleton className="h-14" />
+            <Skeleton className="h-14" />
           </div>
         ) : (scansQuery.data?.items?.length ?? 0) === 0 ? (
           <EmptyState
@@ -174,7 +175,7 @@ export function DashboardPage() {
             description="Your scanned product and ingredient analyses will appear here with scores and nutrition chips."
           />
         ) : (
-          <div className="space-y-2.5">
+          <Card className="divide-y divide-line overflow-hidden p-0">
             {scansQuery.data?.items.map((scan) => {
               const latest = scan.analysisResults?.[0];
               const dest =
@@ -186,45 +187,48 @@ export function DashboardPage() {
                   ? `/app/products/${latest.product.id}/analysis`
                   : `/app/scan/${scan.id}/ingredients`;
               return (
-                <Link key={scan.id} to={dest}>
-                  <Card className="flex items-center justify-between gap-4 p-4 hover:shadow-elevated">
-                    <div>
-                      <p className="text-sm font-semibold text-ink">
-                        {latest?.product?.name ??
-                          (scan.kind === 'PRODUCT' ? 'Product Photo Scan' : 'Ingredients Label Scan')}
-                      </p>
-                      <p className="text-xs text-ink-muted">
-                        {scan.kind} · {scan.status} · {formatDate(scan.createdAt)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {latest ? (
-                        <>
-                          <RatingBadge rating={latest.rating} size="sm" />
-                          {latest.totalScore !== null ? (
-                            <span className="text-sm font-semibold text-ink">
-                              {Math.round(latest.totalScore)}
-                            </span>
-                          ) : null}
-                        </>
-                      ) : null}
-                    </div>
-                  </Card>
+                <Link
+                  key={scan.id}
+                  to={dest}
+                  className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-subtle/60"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink">
+                      {latest?.product?.name ??
+                        ([scan.metadata?.brandName, scan.metadata?.productName].filter(Boolean).join(' ').trim() ||
+                          (scan.kind === 'PRODUCT' ? 'Product Photo Scan' : 'Ingredients Label Scan'))}
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-subtle">
+                      {scan.kind === 'PRODUCT' ? 'Product' : 'Ingredients'} · {scan.status.replace('_', ' ')} · {formatDate(scan.createdAt)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    {latest ? (
+                      <>
+                        <RatingBadge rating={latest.rating} size="sm" />
+                        {latest.totalScore !== null ? (
+                          <span className="w-8 text-right tabular-nums text-sm font-semibold text-ink">
+                            {Math.round(latest.totalScore)}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </div>
                 </Link>
               );
             })}
-          </div>
+          </Card>
         )}
       </section>
 
       {/* Favorites Preview */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-forest-900">
-            <Heart className="h-5 w-5 text-forest-700" aria-hidden="true" />
+          <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-ink">
+            <Heart className="h-4 w-4 text-accent" aria-hidden="true" />
             Favorites
           </h2>
-          <Link to="/app/favorites" className="text-xs font-medium text-forest-700 hover:underline">
+          <Link to="/app/favorites" className="text-xs font-medium text-accent hover:underline">
             Manage →
           </Link>
         </div>

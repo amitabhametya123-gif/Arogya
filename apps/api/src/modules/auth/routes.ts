@@ -80,8 +80,18 @@ async function issueSession(userId: string, userAgent?: string): Promise<string>
   return token;
 }
 
+async function revokeExistingCookieSession(rawToken: unknown): Promise<void> {
+  if (rawToken && typeof rawToken === 'string') {
+    await prisma.session.updateMany({
+      where: { tokenHash: hashOpaqueToken(rawToken), revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+}
+
 authRouter.post(
   '/register',
+  csrfOriginCheck,
   authRateLimiter,
   validateBody(RegisterRequestSchema),
   async (req, res, next) => {
@@ -105,6 +115,7 @@ authRouter.post(
         },
       });
 
+      await revokeExistingCookieSession(req.cookies?.[REFRESH_COOKIE_NAME]);
       const accessToken = signAccessToken(user);
       const refreshToken = await issueSession(user.id, req.header('user-agent'));
       res.cookie(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions());
@@ -129,6 +140,7 @@ function getDummyPasswordHash(): Promise<string> {
 
 authRouter.post(
   '/login',
+  csrfOriginCheck,
   authRateLimiter,
   authEmailRateLimiter,
   validateBody(LoginRequestSchema),
@@ -178,6 +190,7 @@ authRouter.post(
         data: { failedLoginAttempts: 0, lockedUntil: null },
       });
 
+      await revokeExistingCookieSession(req.cookies?.[REFRESH_COOKIE_NAME]);
       const accessToken = signAccessToken(user);
       const refreshToken = await issueSession(user.id, req.header('user-agent'));
       res.cookie(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions());
@@ -261,6 +274,7 @@ authRouter.post('/logout', csrfOriginCheck, async (req, res, next) => {
 
 authRouter.post(
   '/forgot-password',
+  csrfOriginCheck,
   authRateLimiter,
   authEmailRateLimiter,
   validateBody(ForgotPasswordRequestSchema),
@@ -305,6 +319,7 @@ authRouter.post(
 
 authRouter.post(
   '/reset-password',
+  csrfOriginCheck,
   authRateLimiter,
   validateBody(ResetPasswordRequestSchema),
   async (req, res, next) => {
@@ -334,6 +349,7 @@ authRouter.post(
         }),
       ]);
 
+      res.clearCookie(REFRESH_COOKIE_NAME, clearRefreshCookieOptions());
       res.json({ ok: true, message: 'Password updated. Please sign in.' });
     } catch (err) {
       next(err);

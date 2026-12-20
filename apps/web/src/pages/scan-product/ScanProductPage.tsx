@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, CheckCircle2, Search } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Loader2, Search } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../lib/api.js';
 import type { ClientImageCheck } from '../../lib/imageQuality.js';
@@ -54,7 +54,7 @@ export function ScanProductPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-semibold text-forest-900">Scan Product Photo</h1>
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Scan Product Photo</h1>
         <p className="mt-1 text-sm text-ink-muted">
           Upload front, back, or side photos of a packaged food or cosmetic product to identify candidate matches.
         </p>
@@ -86,17 +86,17 @@ export function ScanProductPage() {
       <Card className="p-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Photo tips</p>
         <ul className="mt-2 grid gap-2 text-xs text-ink-muted sm:grid-cols-2">
-          <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-forest-700" /> Hold steady &amp; avoid motion blur</li>
-          <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-forest-700" /> Use even, bright lighting without glare</li>
-          <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-forest-700" /> Keep one single product inside the frame</li>
-          <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-forest-700" /> Add back-of-pack photo if brand is regional</li>
+          <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-accent" /> Hold steady &amp; avoid motion blur</li>
+          <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-accent" /> Use even, bright lighting without glare</li>
+          <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-accent" /> Keep one single product inside the frame</li>
+          <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-accent" /> Add back-of-pack photo if brand is regional</li>
         </ul>
       </Card>
 
       {error ? <ErrorState message={error} onRetry={() => setError(null)} /> : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link to="/app/scan/ingredients" className="text-sm font-medium text-forest-700 hover:underline">
+        <Link to="/app/scan/ingredients" className="text-sm font-medium text-accent hover:underline">
           Prefer to scan ingredients directly? →
         </Link>
         <div className="flex items-center gap-3">
@@ -113,9 +113,9 @@ export function ScanProductPage() {
       </div>
 
       {submitting ? (
-        <div className="relative overflow-hidden rounded-2xl border border-mint-300 bg-mint-50 p-5 text-center">
-          <div className="scan-sweep-line pointer-events-none absolute inset-x-0 top-0 h-1 bg-forest-700/70" />
-          <p className="text-sm font-medium text-forest-900">Uploading, checking quality &amp; identifying…</p>
+        <div role="status" className="flex items-center justify-center gap-2.5 rounded-card border border-accent-border bg-accent-soft p-4 text-sm font-medium text-accent">
+          <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
+          Uploading photos &amp; starting identification…
         </div>
       ) : null}
     </div>

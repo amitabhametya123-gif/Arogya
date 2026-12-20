@@ -115,26 +115,29 @@ export function normalizeIngredients(
     let method: NormalizedIngredientMatch['matchMethod'] = 'NONE';
     let confidence = 0;
 
-    // 1. E-number match
-    for (const e of item.eNumbers) {
-      const hit = byENum.get(normalizeAdditiveCode(e));
-      if (hit) {
-        record = hit;
-        method = 'E_NUMBER';
-        confidence = 1;
-        break;
-      }
-    }
-
-    // 2. INS-number match (Indian FSSAI labels)
-    if (!record) {
-      for (const ins of item.insNumbers) {
-        const hit = byIns.get(normalizeAdditiveCode(ins)) ?? byENum.get(normalizeAdditiveCode(ins));
+    // 1. E-number match (leaf items only — never mislabel a compound ingredient like "Seasoning (... E330)" as the additive itself)
+    const isCompound = item.subIngredients.length > 0;
+    if (!isCompound) {
+      for (const e of item.eNumbers) {
+        const hit = byENum.get(normalizeAdditiveCode(e));
         if (hit) {
           record = hit;
-          method = 'INS_NUMBER';
-          confidence = 0.98;
+          method = 'E_NUMBER';
+          confidence = 1;
           break;
+        }
+      }
+
+      // 2. INS-number match (Indian FSSAI labels)
+      if (!record) {
+        for (const ins of item.insNumbers) {
+          const hit = byIns.get(normalizeAdditiveCode(ins)) ?? byENum.get(normalizeAdditiveCode(ins));
+          if (hit) {
+            record = hit;
+            method = 'INS_NUMBER';
+            confidence = 0.98;
+            break;
+          }
         }
       }
     }

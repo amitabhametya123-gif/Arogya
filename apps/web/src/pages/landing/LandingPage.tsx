@@ -1,182 +1,216 @@
-import { motion } from 'framer-motion';
 import {
+  ArrowRight,
   Camera,
-  CheckCircle2,
+  Check,
   FileSearch,
   FlaskConical,
   Lock,
   ScanText,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card } from '../../components/ui/index.js';
+import { Button } from '../../components/ui/index.js';
 import { DisclaimerBanner, RatingBadge, ScoreRing } from '../../components/domain/ScorePrimitives.js';
 
 export function LandingPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:py-16">
-      {/* Hero */}
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: 'easeOut' }}
-        className="text-center"
-      >
-        <Badge tone="mint" className="mb-4">
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          Photo-first food &amp; cosmetic intelligence
-        </Badge>
-        <h1 className="mx-auto max-w-3xl font-display text-4xl font-semibold leading-tight text-forest-900 sm:text-5xl">
-          Know What You Consume. Choose What Is Better.
-        </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-ink-muted sm:text-lg">
-          Photograph any product pack or ingredient label—even regional and unlisted items without barcodes. AROGYA reads the text, checks verified references, and explains transparent scores out of 100.
-        </p>
+    <div className="mx-auto max-w-6xl px-5 pb-20 pt-10 sm:px-6 sm:pt-16">
+      {/* Asymmetric Editorial Hero */}
+      <section className="grid items-center gap-12 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+            Built for Indian food &amp; personal care labels
+          </p>
+          <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.08] tracking-tight text-ink sm:text-[52px]">
+            Know what is inside every pack before you buy it.
+          </h1>
+          <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-muted">
+            Photograph any front pack or FSSAI ingredient label — even regional brands without barcodes. AROGYA reads the nutrition panel, checks additives and allergens, and scores products out of 100 with clear reasons.
+          </p>
 
-        {/* Two visually dominant primary actions */}
-        <div className="mx-auto mt-10 grid max-w-3xl gap-5 sm:grid-cols-2">
-          <Link
-            to="/app/scan/product"
-            className="group flex flex-col items-start rounded-tile bg-forest-700 p-7 text-left text-white shadow-elevated transition-transform duration-150 hover:-translate-y-0.5 hover:bg-forest-900"
-          >
-            <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15">
-              <Camera className="h-6 w-6" aria-hidden="true" />
-            </span>
-            <h2 className="font-display text-2xl font-semibold">Scan Product Photo</h2>
-            <p className="mt-1.5 text-sm text-white/85">
-              Snap the front pack to find matching candidates, nutrition facts, additives, and better alternatives.
-            </p>
-            <span className="mt-5 inline-flex items-center text-sm font-medium text-mint-300 group-hover:underline">
-              Start product scan →
-            </span>
-          </Link>
+          {/* Two primary scan actions */}
+          <div className="mt-8 grid gap-3 sm:grid-cols-2">
+            <Link
+              to="/app/scan/product"
+              className="group flex flex-col justify-between rounded-card bg-forest-700 p-5 text-left text-white transition-colors hover:bg-forest-800"
+            >
+              <div className="flex items-center justify-between">
+                <Camera className="h-5 w-5 text-white/90" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4 text-white/75 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </div>
+              <div className="mt-5">
+                <h2 className="text-base font-semibold">Scan Product Photo</h2>
+                <p className="mt-1 text-xs leading-relaxed text-white/80">
+                  Match a front pack to nutrition facts, scores, and swaps.
+                </p>
+              </div>
+            </Link>
 
-          <Link
-            to="/app/scan/ingredients"
-            className="group flex flex-col items-start rounded-tile border border-forest-700/25 bg-white p-7 text-left text-forest-900 shadow-elevated transition-transform duration-150 hover:-translate-y-0.5 hover:border-forest-700"
-          >
-            <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-mint-50 text-forest-700">
-              <ScanText className="h-6 w-6" aria-hidden="true" />
-            </span>
-            <h2 className="font-display text-2xl font-semibold">Scan Ingredients Photo</h2>
-            <p className="mt-1.5 text-sm text-ink-muted">
-              Read any ingredient list or FSSAI nutrition panel directly—review extracted text before scoring.
-            </p>
-            <span className="mt-5 inline-flex items-center text-sm font-medium text-forest-700 group-hover:underline">
-              Start ingredient scan →
-            </span>
-          </Link>
+            <Link
+              to="/app/scan/ingredients"
+              className="group flex flex-col justify-between rounded-card border border-line-strong bg-surface p-5 text-left text-ink transition-colors hover:border-accent"
+            >
+              <div className="flex items-center justify-between">
+                <ScanText className="h-5 w-5 text-accent" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4 text-ink-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-accent" aria-hidden="true" />
+              </div>
+              <div className="mt-5">
+                <h2 className="text-base font-semibold">Scan Ingredients Photo</h2>
+                <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                  Read any back-of-pack list &amp; FSSAI nutrition table directly.
+                </p>
+              </div>
+            </Link>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-subtle">
+            <span>Works with INS &amp; E-numbers</span>
+            <span aria-hidden="true">·</span>
+            <span>No barcode required</span>
+            <span aria-hidden="true">·</span>
+            <span>Food &amp; cosmetic scoring</span>
+          </div>
         </div>
-      </motion.section>
 
-      {/* How it works */}
-      <section className="mt-20">
-        <div className="text-center">
-          <h2 className="font-display text-3xl font-semibold text-forest-900">How AROGYA Works</h2>
-          <p className="mt-2 text-sm text-ink-muted">Built for accuracy first—you always confirm before analysis runs.</p>
-        </div>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { step: '01', title: 'Capture clearly', desc: 'Take 1–5 photos with live blur and lighting feedback.' },
-            { step: '02', title: 'Read & confirm', desc: 'Review extracted label text or confirm the matched product.' },
-            { step: '03', title: 'Evidence check', desc: 'Map E/INS codes & INCI names to EFSA, SCCS, CIR & IARC refs.' },
-            { step: '04', title: 'Transparent score', desc: 'Inspect every sub-score, data completeness, and alternatives.' },
-          ].map((item) => (
-            <Card key={item.step} className="p-5">
-              <span className="font-display text-2xl font-semibold text-mint-500">{item.step}</span>
-              <h3 className="mt-2 text-base font-semibold text-ink">{item.title}</h3>
-              <p className="mt-1 text-sm text-ink-muted">{item.desc}</p>
-            </Card>
-          ))}
-        </div>
-      </section>
-
-      {/* Clearly labeled Example Analysis demonstration */}
-      <section className="mt-20">
-        <Card className="overflow-hidden border-mint-300/60 bg-white p-6 sm:p-8">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        {/* Restrained Editorial Sample Report */}
+        <div className="rounded-card border border-line bg-surface p-6 sm:p-7">
+          <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
             <div>
-              <Badge tone="caution">Illustrative example only — not a live product result</Badge>
-              <h2 className="mt-2 font-display text-2xl font-semibold text-forest-900">
-                What a transparent AROGYA report looks like
+              <p className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
+                Illustrative example only — not a live product result
+              </p>
+              <h2 className="mt-1 font-display text-xl font-semibold text-ink">
+                Sample Label Breakdown
               </h2>
             </div>
-            <RatingBadge rating="GOOD" />
+            <RatingBadge rating="GOOD" size="sm" />
           </div>
 
-          <div className="mt-6 grid items-center gap-6 md:grid-cols-[auto_1fr]">
-            <div className="flex justify-center">
-              <ScoreRing score={68} rating="GOOD" size={140} />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-2xl border border-line bg-canvas p-4">
-                <p className="text-xs text-ink-muted">Nutritional quality (60%)</p>
-                <p className="mt-1 font-display text-2xl font-semibold text-forest-900">62/100</p>
-                <p className="mt-1 text-[11px] text-ink-subtle">Basis: Nutri-Score 2023</p>
+          <div className="flex flex-col items-center gap-6 py-6 sm:flex-row">
+            <ScoreRing score={68} rating="GOOD" size={124} />
+            <div className="w-full flex-1 divide-y divide-line text-sm">
+              <div className="flex items-center justify-between py-2">
+                <span className="text-ink-muted">Nutrition quality</span>
+                <span className="tabular-nums font-semibold text-ink">62/100</span>
               </div>
-              <div className="rounded-2xl border border-line bg-canvas p-4">
-                <p className="text-xs text-ink-muted">Additives (30%)</p>
-                <p className="mt-1 font-display text-2xl font-semibold text-forest-900">82/100</p>
-                <p className="mt-1 text-[11px] text-ink-subtle">1 low-concern additive</p>
+              <div className="flex items-center justify-between py-2">
+                <span className="text-ink-muted">Additives check</span>
+                <span className="tabular-nums font-semibold text-ink">82/100</span>
               </div>
-              <div className="rounded-2xl border border-line bg-canvas p-4">
-                <p className="text-xs text-ink-muted">Data completeness</p>
-                <p className="mt-1 font-display text-2xl font-semibold text-forest-900">100%</p>
-                <p className="mt-1 text-[11px] text-ink-subtle">Provenance tagged</p>
+              <div className="flex items-center justify-between py-2">
+                <span className="text-ink-muted">Data completeness</span>
+                <span className="tabular-nums font-semibold text-ink">100%</span>
               </div>
             </div>
           </div>
-          <DisclaimerBanner className="mt-6" />
-        </Card>
+
+          <DisclaimerBanner />
+        </div>
       </section>
 
-      {/* Food & Cosmetic pillars */}
-      <section className="mt-20 grid gap-5 md:grid-cols-2">
-        <Card className="p-6">
-          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-mint-50 text-forest-700">
-            <FileSearch className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h3 className="font-display text-xl font-semibold text-forest-900">Food &amp; FSSAI Labels</h3>
-          <ul className="mt-3 space-y-2 text-sm text-ink-muted">
-            <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-forest-700" /> Per-100 g/ml and per-serving charts with provenance tags</li>
-            <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-forest-700" /> E-number and Indian INS additive mapping with source citations</li>
-            <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-forest-700" /> Allergen, vegetarian, vegan &amp; diabetic-friendly highlight flags</li>
-          </ul>
-        </Card>
-        <Card className="p-6">
-          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-mint-50 text-forest-700">
-            <FlaskConical className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h3 className="font-display text-xl font-semibold text-forest-900">Cosmetics &amp; INCI Safety</h3>
-          <ul className="mt-3 space-y-2 text-sm text-ink-muted">
-            <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-forest-700" /> Separate scoring methodology—never mixes food nutrition logic</li>
-            <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-forest-700" /> Leave-on vs rinse-off exposure weighting &amp; position proxy</li>
-            <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-forest-700" /> Fragrance allergens &amp; EU / BIS / CDSCO restriction notes</li>
-          </ul>
-        </Card>
+      {/* Hairline-divided Workflow */}
+      <section className="mt-20 border-t border-line pt-14">
+        <div className="max-w-xl">
+          <h2 className="font-display text-2xl font-semibold text-ink sm:text-3xl">
+            How a scan works
+          </h2>
+          <p className="mt-2 text-sm text-ink-muted">
+            You review what was read before any score is calculated.
+          </p>
+        </div>
+
+        <ol className="mt-8 grid gap-x-8 gap-y-6 border-t border-line pt-6 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { step: '01', title: 'Snap the pack', desc: 'Upload 1–5 clear photos of the front, ingredients, or nutrition table.' },
+            { step: '02', title: 'Review the text', desc: 'Marketing slogans are stripped so only ingredients and numbers remain.' },
+            { step: '03', title: 'Check references', desc: 'INS / E-codes and INCI items are checked against EFSA, IARC, SCCS & CIR.' },
+            { step: '04', title: 'See the verdict', desc: 'Get a plain-English breakdown, score out of 100, and daily-use context.' },
+          ].map((item) => (
+            <li key={item.step} className="space-y-1.5">
+              <span className="tabular-nums font-mono text-xs font-medium text-accent">{item.step}</span>
+              <h3 className="text-sm font-semibold text-ink">{item.title}</h3>
+              <p className="text-sm leading-relaxed text-ink-muted">{item.desc}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
-      {/* Why AROGYA */}
-      <section className="mt-20 grid gap-5 sm:grid-cols-3">
+      {/* Food & Cosmetics — Two quiet editorial columns */}
+      <section className="mt-16 grid gap-10 border-t border-line pt-14 md:grid-cols-2">
+        <div>
+          <div className="flex items-center gap-2.5 text-ink">
+            <FileSearch className="h-4 w-4 text-accent" aria-hidden="true" />
+            <h3 className="font-display text-xl font-semibold">Food &amp; FSSAI labels</h3>
+          </div>
+          <ul className="mt-4 space-y-2.5 text-sm text-ink-muted">
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              Per-100 g/ml and per-serving nutrition breakdown with clear units
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              Indian INS codes and E-numbers explained in plain language
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              Jaivik Bharat / India Organic, allergen, veg &amp; vegan flags
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <div className="flex items-center gap-2.5 text-ink">
+            <FlaskConical className="h-4 w-4 text-accent" aria-hidden="true" />
+            <h3 className="font-display text-xl font-semibold">Cosmetics &amp; INCI safety</h3>
+          </div>
+          <ul className="mt-4 space-y-2.5 text-sm text-ink-muted">
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              Separate scoring logic designed for skincare and personal care
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              Leave-on vs rinse-off weighting based on ingredient order
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              Fragrance allergen highlights and EU / BIS / CDSCO notes
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      {/* Trust strip */}
+      <section className="mt-16 grid gap-8 border-t border-line pt-12 sm:grid-cols-3">
         {[
-          { icon: ShieldCheck, title: 'Zero fabricated data', desc: 'Missing values are never guessed. Estimates are excluded from scores unless you opt in.' },
-          { icon: CheckCircle2, title: 'Evidence-linked', desc: 'Every concern points to documented organizations (EFSA, IARC, SCCS, CIR) or says “No reference on file”.' },
-          { icon: Lock, title: 'Privacy-first', desc: 'Optional zero image retention, full JSON export, EXIF stripping, and one-click account deletion.' },
+          { icon: ShieldCheck, title: 'No guessed numbers', desc: 'Missing nutrition values stay blank instead of being invented.' },
+          { icon: Check, title: 'Honest sourcing', desc: 'Items without a verified safety reference are clearly marked.' },
+          { icon: Lock, title: 'Private by default', desc: 'EXIF stripping, optional zero photo retention, and full data export.' },
         ].map(({ icon: Icon, title, desc }) => (
-          <div key={title} className="rounded-card border border-line bg-white/70 p-5">
-            <Icon className="h-5 w-5 text-forest-700" aria-hidden="true" />
-            <h3 className="mt-3 text-base font-semibold text-ink">{title}</h3>
-            <p className="mt-1 text-sm text-ink-muted">{desc}</p>
+          <div key={title} className="space-y-1.5">
+            <div className="flex items-center gap-2 text-ink">
+              <Icon className="h-4 w-4 text-accent" aria-hidden="true" />
+              <h3 className="text-sm font-semibold">{title}</h3>
+            </div>
+            <p className="text-sm leading-relaxed text-ink-muted">{desc}</p>
           </div>
         ))}
       </section>
 
-      <div className="mt-14 text-center">
-        <Link to="/register">
-          <Button size="lg">Create your free AROGYA account</Button>
+      {/* Bottom CTA */}
+      <section className="mt-16 flex flex-col items-start justify-between gap-4 rounded-card border border-line bg-surface p-6 sm:flex-row sm:items-center sm:p-8">
+        <div>
+          <h2 className="font-display text-xl font-semibold text-ink">
+            Start scanning your pantry and shelf
+          </h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            Create a free account to save scan history, favorites, and comparisons.
+          </p>
+        </div>
+        <Link to="/register" className="shrink-0">
+          <Button size="lg">Create free account</Button>
         </Link>
-      </div>
+      </section>
     </div>
   );
 }

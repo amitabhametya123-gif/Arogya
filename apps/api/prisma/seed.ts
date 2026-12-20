@@ -467,6 +467,79 @@ async function main() {
     }
   }
 
+  // 3b. Seed common everyday Indian food ingredients (plain-language descriptions; zero fake brand products)
+  const commonFoods: Array<{
+    canonicalName: string;
+    aliases: string[];
+    functions: string[];
+    description: string;
+    isVegan: boolean | null;
+    isVegetarian: boolean | null;
+    allergenTags?: string[];
+  }> = [
+    { canonicalName: 'Potato', aliases: ['potatoes', 'aloo'], functions: ['Base ingredient'], description: 'Everyday root vegetable with carbs, potassium, and vitamin C. Frying adds extra calories and fat.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Edible vegetable oil', aliases: ['vegetable oil', 'refined vegetable oil'], functions: ['Cooking oil'], description: 'Blend of plant oils used for frying or texture. Health impact depends on the oil type inside (e.g., palmolein vs sunflower or rice bran).', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Palmolein oil', aliases: ['palm oil', 'refined palmolein oil', 'palm olein'], functions: ['Cooking oil'], description: 'Oil from palm fruit. Higher in saturated fat than most liquid cooking oils; commonly used for crunch and shelf life.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Rice bran oil', aliases: ['refined rice bran oil'], functions: ['Cooking oil'], description: 'Cooking oil from the outer layer of rice grain; mostly unsaturated fats with natural antioxidants (oryzanol).', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Sunflower oil', aliases: ['refined sunflower oil'], functions: ['Cooking oil'], description: 'Light plant oil lower in saturated fat and rich in vitamin E.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Mustard oil', aliases: ['kachi ghani mustard oil', 'sarson oil'], functions: ['Cooking oil'], description: 'Traditional Indian cooking oil rich in monounsaturated fats.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Coconut oil', aliases: ['virgin coconut oil'], functions: ['Cooking oil'], description: 'Plant oil very high in saturated fat; widely used in regional Indian cooking.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Ghee', aliases: ['clarified butter', 'cow ghee', 'buffalo ghee'], functions: ['Fat', 'Flavouring'], description: 'Clarified milk fat used in Indian cooking. Rich in flavour and high in saturated fat.', isVegan: false, isVegetarian: true, allergenTags: ['milk'] },
+    { canonicalName: 'Spices & condiments', aliases: ['spices and condiments', 'mixed spices', 'masala', 'spices'], functions: ['Seasoning'], description: 'A blend of dried herbs, spices, and seasonings added for taste and aroma.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Spices extract', aliases: ['spice extract', 'spice extracts', 'oleoresin'], functions: ['Flavouring'], description: 'Concentrated natural flavour extracted from whole spices.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Onion powder', aliases: ['dehydrated onion', 'onion'], functions: ['Seasoning'], description: 'Dried and ground onion used for savoury flavour.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Chilli powder', aliases: ['red chilli powder', 'chili powder', 'lal mirch'], functions: ['Spice'], description: 'Ground dried red chillies adding heat and colour.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Dried mango powder', aliases: ['amchur', 'amchoor', 'mango powder'], functions: ['Spice'], description: 'Tangy seasoning made from dried green mangoes.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Coriander seed powder', aliases: ['coriander powder', 'dhania powder', 'coriander'], functions: ['Spice'], description: 'Ground coriander seeds offering mild citrusy, earthy flavour.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Ginger powder', aliases: ['dry ginger powder', 'sonth', 'ginger'], functions: ['Spice'], description: 'Dried and ground ginger root for warmth and aroma.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Garlic powder', aliases: ['dehydrated garlic', 'garlic'], functions: ['Seasoning'], description: 'Dried and ground garlic for savoury depth.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Black pepper powder', aliases: ['black pepper', 'kali mirch'], functions: ['Spice'], description: 'Ground peppercorns adding mild heat and aroma.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Turmeric powder', aliases: ['turmeric', 'haldi'], functions: ['Spice', 'Natural colour'], description: 'Golden spice containing curcumin; adds warm flavour and natural yellow colour.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Cumin powder', aliases: ['cumin', 'jeera', 'jeera powder'], functions: ['Spice'], description: 'Earthy aromatic spice widely used across Indian foods.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Tomato powder', aliases: ['dehydrated tomato', 'tomato solids'], functions: ['Seasoning'], description: 'Dried and ground tomatoes for tangy, savoury taste.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Iodised salt', aliases: ['iodized salt', 'table salt', 'edible common salt', 'salt'], functions: ['Seasoning'], description: 'Salt fortified with iodine to prevent deficiency (standard under FSSAI). Too much salt raises blood pressure risk.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Black salt', aliases: ['kala namak', 'rock salt', 'sendha namak'], functions: ['Seasoning'], description: 'Mineral salt used for tangy taste in Indian snacks. Still counts toward your daily sodium limit.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Water', aliases: ['aqua', 'purified water', 'drinking water'], functions: ['Base'], description: 'Plain water — zero calories.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Rice', aliases: ['rice flour', 'white rice', 'basmati rice'], functions: ['Base grain'], description: 'Staple grain providing primarily carbohydrates for energy.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Whole wheat flour', aliases: ['atta', 'wholemeal wheat flour', 'chakki atta'], functions: ['Base grain'], description: 'Unrefined wheat flour with more fibre and nutrients than refined flour (maida).', isVegan: true, isVegetarian: true, allergenTags: ['wheat', 'gluten'] },
+    { canonicalName: 'Refined wheat flour', aliases: ['maida', 'wheat flour', 'all purpose flour'], functions: ['Base grain'], description: 'Refined wheat flour with bran removed, so it has less fibre than whole wheat (atta).', isVegan: true, isVegetarian: true, allergenTags: ['wheat', 'gluten'] },
+    { canonicalName: 'Gram flour', aliases: ['besan', 'chickpea flour'], functions: ['Base legume'], description: 'Protein- and fibre-rich flour made from ground chickpeas (chana).', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Oats', aliases: ['rolled oats', 'whole grain oats'], functions: ['Base grain'], description: 'Whole grain rich in soluble fibre and steady energy.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Corn starch', aliases: ['maize starch', 'cornstarch', 'corn flour'], functions: ['Thickener'], description: 'Starch from corn/maize used for thickening or crispness.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Maltodextrin', aliases: ['maize maltodextrin'], functions: ['Bulking agent'], description: 'Quick-digesting carb from starch used to carry flavours and improve texture.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Milk solids', aliases: ['skimmed milk powder', 'whole milk powder', 'milk powder'], functions: ['Dairy ingredient'], description: 'Concentrated milk providing protein, calcium, and creamy taste.', isVegan: false, isVegetarian: true, allergenTags: ['milk', 'lactose'] },
+    { canonicalName: 'Cocoa solids', aliases: ['cocoa powder', 'cocoa'], functions: ['Flavouring'], description: 'Non-fat part of cocoa beans giving chocolate flavour and natural antioxidants.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Jaggery', aliases: ['gur', 'cane jaggery'], functions: ['Sweetener'], description: 'Unrefined cane sugar. Still counts toward your daily added sugar limit.', isVegan: true, isVegetarian: true },
+    { canonicalName: 'Honey', aliases: ['natural honey'], functions: ['Sweetener'], description: 'Natural sweetener made by bees. Still counts toward your daily free sugar limit.', isVegan: false, isVegetarian: true },
+    { canonicalName: 'Peanuts', aliases: ['groundnuts', 'roasted peanuts', 'peanut'], functions: ['Nut/Legume'], description: 'Source of protein and healthy fats; a major food allergen.', isVegan: true, isVegetarian: true, allergenTags: ['peanut'] },
+    { canonicalName: 'Almonds', aliases: ['almond', 'badam'], functions: ['Tree nut'], description: 'Nutrient-dense nut rich in healthy fats, vitamin E, and fibre.', isVegan: true, isVegetarian: true, allergenTags: ['tree nut', 'almond'] },
+    { canonicalName: 'Cashews', aliases: ['cashew', 'kaju'], functions: ['Tree nut'], description: 'Nut offering healthy fats and minerals; common allergen.', isVegan: true, isVegetarian: true, allergenTags: ['tree nut', 'cashew'] },
+  ];
+
+  for (const cf of commonFoods) {
+    await prisma.ingredient.upsert({
+      where: { canonicalName: cf.canonicalName },
+      update: {
+        aliases: cf.aliases,
+        functions: cf.functions,
+        description: cf.description,
+        isVegan: cf.isVegan,
+        isVegetarian: cf.isVegetarian,
+        allergenTags: cf.allergenTags ?? [],
+      },
+      create: {
+        canonicalName: cf.canonicalName,
+        aliases: cf.aliases,
+        kind: 'FOOD_INGREDIENT',
+        functions: cf.functions,
+        description: cf.description,
+        isVegan: cf.isVegan,
+        isVegetarian: cf.isVegetarian,
+        allergenTags: cf.allergenTags ?? [],
+      },
+    });
+  }
+
   // 4. Seed Cosmetic INCI Ingredients
   const cosmetics = [
     {

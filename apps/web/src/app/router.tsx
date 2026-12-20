@@ -39,6 +39,13 @@ function PageSuspense({ children }: { children: ReactNode }) {
   );
 }
 
+function RequireGuest({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) return <Skeleton className="mx-auto my-14 h-72 max-w-md" />;
+  if (user) return <Navigate to="/app" replace />;
+  return <>{children}</>;
+}
+
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -60,10 +67,10 @@ export const router = createBrowserRouter([
     element: <PublicLayout />,
     children: [
       { path: '/', element: <PageSuspense><LandingPage /></PageSuspense> },
-      { path: '/login', element: <PageSuspense><LoginPage /></PageSuspense> },
-      { path: '/register', element: <PageSuspense><RegisterPage /></PageSuspense> },
-      { path: '/forgot-password', element: <PageSuspense><ForgotPasswordPage /></PageSuspense> },
-      { path: '/reset-password', element: <PageSuspense><ResetPasswordPage /></PageSuspense> },
+      { path: '/login', element: <RequireGuest><PageSuspense><LoginPage /></PageSuspense></RequireGuest> },
+      { path: '/register', element: <RequireGuest><PageSuspense><RegisterPage /></PageSuspense></RequireGuest> },
+      { path: '/forgot-password', element: <RequireGuest><PageSuspense><ForgotPasswordPage /></PageSuspense></RequireGuest> },
+      { path: '/reset-password', element: <RequireGuest><PageSuspense><ResetPasswordPage /></PageSuspense></RequireGuest> },
     ],
   },
   {

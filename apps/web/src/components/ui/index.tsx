@@ -15,23 +15,23 @@ export function Button({
   ...props
 }: ButtonProps) {
   const variants = {
-    primary: 'bg-forest-700 text-white hover:bg-forest-900 disabled:opacity-50',
-    secondary: 'bg-mint-50 text-forest-900 border border-mint-300 hover:bg-mint-100',
-    outline: 'bg-white text-ink border border-line hover:bg-mint-50/50',
-    ghost: 'bg-transparent text-ink hover:bg-black/5',
-    danger: 'bg-danger text-white hover:opacity-90 disabled:opacity-50',
+    primary: 'bg-forest-700 text-white hover:bg-forest-800 border border-transparent disabled:opacity-50',
+    secondary: 'bg-accent-soft text-accent border border-accent-border hover:bg-mint-100',
+    outline: 'bg-surface text-ink border border-line hover:border-line-strong hover:bg-subtle/60',
+    ghost: 'bg-transparent text-ink-muted hover:text-ink hover:bg-subtle',
+    danger: 'bg-danger text-white border border-transparent hover:opacity-90 disabled:opacity-50',
   };
   const sizes = {
-    sm: 'px-3 py-1.5 text-xs rounded-xl gap-1.5',
-    md: 'px-4 py-2.5 text-sm rounded-xl gap-2',
-    lg: 'px-6 py-3.5 text-base rounded-2xl gap-2.5',
+    sm: 'px-3 py-1.5 text-xs rounded-lg gap-1.5',
+    md: 'px-4 py-2 text-sm rounded-lg gap-2',
+    lg: 'px-5 py-2.5 text-sm rounded-lg gap-2',
   };
 
   return (
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed',
+        'inline-flex items-center justify-center font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed',
         variants[variant],
         sizes[size],
         className
@@ -69,16 +69,16 @@ export function Badge({
   className?: string;
 }) {
   const tones = {
-    neutral: 'bg-[#F1F0EA] text-ink-muted border-line',
-    forest: 'bg-forest-700 text-white border-forest-700',
-    mint: 'bg-mint-50 text-forest-900 border-mint-300',
-    caution: 'bg-caution-bg text-caution-ink border-caution',
-    danger: 'bg-danger-bg text-danger-ink border-danger/40',
+    neutral: 'bg-subtle text-ink-muted border-line',
+    forest: 'bg-forest-700 text-white border-transparent',
+    mint: 'bg-accent-soft text-accent border-accent-border',
+    caution: 'bg-caution-bg text-caution-ink border-caution-border',
+    danger: 'bg-danger-bg text-danger-ink border-danger-border',
   };
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium leading-4',
         tones[tone],
         className
       )}
@@ -96,7 +96,7 @@ export const Input = React.forwardRef<
     <input
       ref={ref}
       className={cn(
-        'w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:border-forest-700 focus:outline-none focus:ring-2 focus:ring-forest-700/15',
+        'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20',
         className
       )}
       {...props}
@@ -112,7 +112,7 @@ export const Textarea = React.forwardRef<
     <textarea
       ref={ref}
       className={cn(
-        'w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:border-forest-700 focus:outline-none focus:ring-2 focus:ring-forest-700/15',
+        'w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm leading-relaxed text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20',
         className
       )}
       {...props}
@@ -124,7 +124,7 @@ export function Skeleton({ className }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={cn('animate-pulse rounded-xl bg-black/5', className)}
+      className={cn('animate-pulse rounded-lg bg-subtle', className)}
     />
   );
 }
@@ -141,7 +141,7 @@ export function Tabs({
   return (
     <div
       role="tablist"
-      className="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white p-1"
+      className="flex gap-1 overflow-x-auto border-b border-line"
     >
       {tabs.map((tab) => {
         const selected = tab.id === active;
@@ -153,18 +153,18 @@ export function Tabs({
             aria-selected={selected}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors',
+              '-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors',
               selected
-                ? 'bg-forest-700 text-white'
-                : 'text-ink-muted hover:bg-mint-50 hover:text-forest-900'
+                ? 'border-accent text-ink'
+                : 'border-transparent text-ink-muted hover:text-ink'
             )}
           >
-            {tab.label}
+            <span>{tab.label}</span>
             {tab.count !== undefined ? (
               <span
                 className={cn(
-                  'ml-1.5 rounded-full px-1.5 py-0.5 text-xs',
-                  selected ? 'bg-white/20 text-white' : 'bg-black/5 text-ink-muted'
+                  'tabular-nums text-xs',
+                  selected ? 'text-accent font-semibold' : 'text-ink-subtle'
                 )}
               >
                 {tab.count}
@@ -203,20 +203,20 @@ export function Modal({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-card border border-line bg-white p-6 shadow-elevated"
+        className="w-full max-w-lg rounded-card border border-line bg-elevated p-6 shadow-elevated"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 className="text-xl font-semibold text-forest-900">{title}</h2>
+          <h2 className="text-xl font-semibold text-ink">{title}</h2>
           <button
             type="button"
             aria-label="Close modal"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-ink-muted hover:bg-black/5"
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-subtle hover:text-ink"
           >
             <X className="h-5 w-5" />
           </button>
@@ -237,13 +237,13 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-card border border-dashed border-line bg-white/70 px-6 py-12 text-center">
-      <div className="mb-3 rounded-2xl bg-mint-50 p-3 text-forest-700">
-        <Inbox className="h-6 w-6" aria-hidden="true" />
+    <div className="flex flex-col items-center justify-center rounded-card border border-dashed border-line bg-surface/60 px-6 py-12 text-center">
+      <div className="mb-3 rounded-lg border border-line bg-subtle p-2.5 text-ink-muted">
+        <Inbox className="h-5 w-5" aria-hidden="true" />
       </div>
-      <h3 className="text-lg font-semibold text-ink">{title}</h3>
-      <p className="mt-1 max-w-md text-sm text-ink-muted">{description}</p>
-      {action ? <div className="mt-5">{action}</div> : null}
+      <h3 className="font-sans text-sm font-semibold text-ink">{title}</h3>
+      <p className="mt-1 max-w-md text-xs text-ink-muted">{description}</p>
+      {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
 }
@@ -260,11 +260,11 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center rounded-card border border-danger/30 bg-danger-bg px-6 py-10 text-center"
+      className="flex flex-col items-center justify-center rounded-card border border-danger-border bg-danger-bg px-6 py-8 text-center"
     >
-      <AlertCircle className="mb-2 h-7 w-7 text-danger" aria-hidden="true" />
-      <h3 className="text-base font-semibold text-danger-ink">{title}</h3>
-      <p className="mt-1 max-w-md text-sm text-danger-ink/90">{message}</p>
+      <AlertCircle className="mb-2 h-6 w-6 text-danger" aria-hidden="true" />
+      <h3 className="font-sans text-sm font-semibold text-danger-ink">{title}</h3>
+      <p className="mt-1 max-w-md text-xs text-danger-ink/90">{message}</p>
       {onRetry ? (
         <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
           Try again

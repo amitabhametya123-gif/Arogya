@@ -114,7 +114,7 @@ export function AdminPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-semibold text-forest-900">Admin Console</h1>
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Admin Console</h1>
         <p className="mt-1 text-sm text-ink-muted">Role-guarded management for verification, scoring rules, submissions, and error logs.</p>
       </div>
 
@@ -151,7 +151,7 @@ export function AdminPage() {
             ].map((stat) => (
               <Card key={stat.label} className="p-5">
                 <p className="text-xs font-medium text-ink-muted">{stat.label}</p>
-                <p className="mt-1 font-display text-3xl font-semibold text-forest-900">{stat.value}</p>
+                <p className="mt-1 tabular-nums font-display text-3xl font-semibold text-ink">{stat.value}</p>
               </Card>
             ))}
           </div>

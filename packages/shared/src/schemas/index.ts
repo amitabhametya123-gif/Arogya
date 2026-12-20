@@ -184,7 +184,21 @@ export const PackagingObservationSchema = z.object({
 });
 export type PackagingObservation = z.infer<typeof PackagingObservationSchema>;
 
+export const AiIngredientInsightSchema = z.object({
+  name: z.string(),
+  role: z.string().nullable().default(null),
+  summary: z.string(),
+  kind: z.enum(['EVERYDAY_FOOD', 'ADDITIVE', 'COSMETIC', 'SPICE', 'OIL_FAT', 'SWEETENER']).default('EVERYDAY_FOOD'),
+  isVegetarian: z.boolean().nullable().default(null),
+});
+export type AiIngredientInsight = z.infer<typeof AiIngredientInsightSchema>;
+
 export const StructuredLabelSchema = z.object({
+  brandName: z.string().nullable().default(null),
+  productName: z.string().nullable().default(null),
+  category: z.string().nullable().default(null),
+  packSize: z.string().nullable().default(null),
+  usageVerdict: z.string().nullable().default(null),
   productType: ProductTypeSchema.nullable().default(null),
   language: z.string().nullable().default(null),
   ingredients: z.array(z.string()).default([]),
@@ -192,6 +206,7 @@ export const StructuredLabelSchema = z.object({
   allergens: z.array(z.string()).default([]),
   mayContain: z.array(z.string()).default([]),
   claims: z.array(z.string()).default([]),
+  ingredientInsights: z.array(AiIngredientInsightSchema).default([]),
   nutrition: NutritionValuesSchema.default({}),
   nutritionBasis: NutritionBasisSchema.nullable().default(null),
   confidence: z.number().min(0).max(1).default(0),

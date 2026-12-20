@@ -69,7 +69,7 @@ const EnvSchema = z.object({
   OFF_SEARCH_RPM: z.coerce.number().int().positive().default(10),
   OFF_READ_RPM: z.coerce.number().int().positive().default(60),
 
-  OCR_PROVIDER: z.enum(['none', 'google_vision', 'tesseract', 'mock']).default('none'),
+  OCR_PROVIDER: z.enum(['none', 'google_vision', 'gemini', 'tesseract', 'mock']).default('none'),
   GOOGLE_CLOUD_VISION_API_KEY: z.string().optional(),
   TESSERACT_LANGS: z.string().default('eng'),
 

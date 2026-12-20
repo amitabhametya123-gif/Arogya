@@ -39,7 +39,7 @@ export function ProfilePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-semibold text-forest-900">Profile &amp; Preferences</h1>
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Profile &amp; Preferences</h1>
         <p className="mt-1 text-sm text-ink-muted">
           Dietary flags and allergens are used strictly to highlight notices alongside scores—not as medical advice.
         </p>
@@ -85,10 +85,10 @@ export function ProfilePage() {
                   key={a}
                   type="button"
                   onClick={() => toggleAllergen(a)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium capitalize transition-colors ${
+                  className={`rounded-md border px-3 py-1 text-xs font-medium capitalize transition-colors ${
                     active
                       ? 'border-forest-700 bg-forest-700 text-white'
-                      : 'border-line bg-white text-ink-muted hover:border-forest-700'
+                      : 'border-line bg-surface text-ink-muted hover:border-accent hover:text-ink'
                   }`}
                 >
                   {a}
@@ -99,7 +99,7 @@ export function ProfilePage() {
         </div>
 
         {error ? <p className="text-xs text-danger">{error}</p> : null}
-        {saved ? <p className="text-xs font-medium text-forest-700">Preferences saved.</p> : null}
+        {saved ? <p className="text-xs font-medium text-accent">Preferences saved.</p> : null}
 
         <Button onClick={handleSave}>Save preferences</Button>
       </Card>

@@ -6,45 +6,51 @@
 @layer base {
   html {
     font-family: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Bengali', system-ui, sans-serif;
-    background-color: var(--arogya-canvas);
-    color: var(--arogya-ink);
+    background-color: var(--bg-canvas);
+    color: var(--text-ink);
     -webkit-font-smoothing: antialiased;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-ink);
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   h1, h2, h3, .font-display {
     font-family: 'Fraunces', 'Noto Sans Devanagari', 'Noto Sans Bengali', Georgia, serif;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
   }
 
   :focus-visible {
-    outline: 2px solid var(--arogya-forest-700);
+    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
   }
-}
 
-@keyframes arogya-scan-sweep {
-  0% {
-    top: 0%;
-    opacity: 0.25;
-  }
-  50% {
-    top: calc(100% - 4px);
-    opacity: 0.85;
-  }
-  100% {
-    top: 0%;
-    opacity: 0.25;
+  input[type='number'],
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-.scan-sweep-line {
-  animation: arogya-scan-sweep 2.6s ease-in-out infinite;
+/* Subtle surface utilities */
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-line);
+  box-shadow: var(--shadow-soft);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .scan-sweep-line {
-    animation: none;
-    opacity: 0.5;
-    top: 50%;
-  }
+.recharts-default-tooltip {
+  background-color: var(--bg-elevated) !important;
+  border: 1px solid var(--border-line) !important;
+  border-radius: 8px !important;
+  color: var(--text-ink) !important;
+}
+.recharts-cartesian-axis-tick-value {
+  fill: var(--text-muted) !important;
 }

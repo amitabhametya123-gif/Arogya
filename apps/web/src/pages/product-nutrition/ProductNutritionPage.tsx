@@ -54,10 +54,10 @@ export function ProductNutritionPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link to={`/app/products/${id}/analysis`} className="text-xs font-medium text-forest-700 hover:underline">
+          <Link to={`/app/products/${id}/analysis`} className="text-xs font-medium text-accent hover:underline">
             ← Back to analysis
           </Link>
-          <h1 className="mt-1 font-display text-3xl font-semibold text-forest-900">
+          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             Nutrition: {query.data.name}
           </h1>
         </div>

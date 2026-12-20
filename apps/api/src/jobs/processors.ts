@@ -1,9 +1,11 @@
 import {
   buildSearchQueries,
+  normalizeNutritionUnits,
   normalizeToken,
   PackagingObservation,
   rankProductCandidates,
   segmentOcrText,
+  StructuredLabel,
 } from '@arogya/shared';
 import { prisma } from '../db/prisma.js';
 import { NotConfiguredError } from '../integrations/errors.js';
@@ -88,64 +90,98 @@ export async function processScanJob(data: ProcessScanJobData): Promise<void> {
       buffers.push({ imageId: img.id, buffer: buf });
     }
 
-    // 3. OCR step (may throw NotConfiguredError)
-    await prisma.scan.update({
-      where: { id: scanId },
-      data: { progressStage: 'reading_text' },
+    // Compute deterministic SHA-256 fingerprint of the uploaded photo set for zero-cost AI cache reuse
+    const imageSetHash = scan.images
+      .map((img) => img.sha256)
+      .sort()
+      .join(':');
+
+    // Look up prior cached AI result for the exact same image set & scan kind (saves API quota & latency)
+    const cachedScan = await prisma.scan.findFirst({
+      where: {
+        kind: scan.kind,
+        id: { not: scanId },
+        metadata: {
+          path: ['imageSetHash'],
+          equals: imageSetHash,
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { metadata: true },
     });
+    const cachedMeta = (cachedScan?.metadata as Record<string, unknown> | null) ?? null;
+
+    // 3. OCR step (may throw NotConfiguredError)
+    // When Gemini Vision is active, it reads all uploaded photos in a single multimodal call —
+    // skipping per-image OCR cuts latency ~4x and saves free-tier API quota.
+    const vision = getVisionProvider();
+    const skipSeparateOcr = vision.configured && vision.name === 'google_gemini';
 
     const ocr = getOcrProvider();
     let mergedText = '';
     const ocrBlocks: Array<{ text: string; confidence: number }> = [];
     let ocrNotConfigured: string | null = null;
 
-    if (!ocr.configured) {
-      ocrNotConfigured =
-        'OCR service is not configured on this server (set OCR_PROVIDER=tesseract for free local OCR or configure GOOGLE_CLOUD_VISION_API_KEY). You can type or paste the label text manually to run a full ingredient analysis.';
-    } else {
-      for (const item of buffers) {
-        try {
-          const out = await ocr.read(item.buffer, { languages: ['en', 'hi', 'bn'] });
-          await prisma.ocrResult.upsert({
-            where: { scanImageId: item.imageId },
-            update: {
-              provider: out.provider,
-              modelVersion: out.modelVersion ?? null,
-              language: out.language,
-              rawText: out.rawText,
-              blocks: out.blocks as object,
-            },
-            create: {
-              scanImageId: item.imageId,
-              provider: out.provider,
-              modelVersion: out.modelVersion ?? null,
-              language: out.language,
-              rawText: out.rawText,
-              blocks: out.blocks as object,
-            },
-          });
-          if (out.rawText.trim()) {
-            mergedText += `${mergedText ? '\n' : ''}${out.rawText.trim()}`;
+    if (!skipSeparateOcr) {
+      await prisma.scan.update({
+        where: { id: scanId },
+        data: { progressStage: 'reading_text' },
+      });
+
+      if (!ocr.configured) {
+        ocrNotConfigured =
+          'OCR service is not configured on this server (set OCR_PROVIDER=tesseract for free local OCR or configure GOOGLE_CLOUD_VISION_API_KEY). You can type or paste the label text manually to run a full ingredient analysis.';
+      } else {
+        for (const item of buffers) {
+          try {
+            const out = await ocr.read(item.buffer, { languages: ['en', 'hi', 'bn'] });
+            await prisma.ocrResult.upsert({
+              where: { scanImageId: item.imageId },
+              update: {
+                provider: out.provider,
+                modelVersion: out.modelVersion ?? null,
+                language: out.language,
+                rawText: out.rawText,
+                blocks: out.blocks as object,
+              },
+              create: {
+                scanImageId: item.imageId,
+                provider: out.provider,
+                modelVersion: out.modelVersion ?? null,
+                language: out.language,
+                rawText: out.rawText,
+                blocks: out.blocks as object,
+              },
+            });
+            if (out.rawText.trim()) {
+              mergedText += `${mergedText ? '\n' : ''}${out.rawText.trim()}`;
+            }
+            ocrBlocks.push(...out.blocks);
+          } catch (err) {
+            if (err instanceof NotConfiguredError) {
+              ocrNotConfigured = err.message;
+              break;
+            }
+            throw err;
           }
-          ocrBlocks.push(...out.blocks);
-        } catch (err) {
-          if (err instanceof NotConfiguredError) {
-            ocrNotConfigured = err.message;
-            break;
-          }
-          throw err;
         }
       }
     }
 
     // Branch A: Ingredients Photo Scan
     if (scan.kind === 'INGREDIENTS') {
-      const segmented = mergedText ? segmentOcrText(mergedText) : null;
-      let aiStructured: unknown = null;
-      let visionNotice: string | null = null;
+      await prisma.scan.update({
+        where: { id: scanId },
+        data: { progressStage: 'structuring_label' },
+      });
 
-      const vision = getVisionProvider();
-      if (mergedText && vision.configured) {
+      const segmented = mergedText ? segmentOcrText(mergedText) : null;
+      let aiStructured: StructuredLabel | null =
+        (cachedMeta?.aiStructured as StructuredLabel | null | undefined) ?? null;
+      let visionNotice: string | null = null;
+      const cacheHit = Boolean(aiStructured);
+
+      if (!aiStructured && vision.configured) {
         try {
           aiStructured = await vision.structureLabel(
             mergedText,
@@ -162,23 +198,92 @@ export async function processScanJob(data: ProcessScanJobData): Promise<void> {
             },
           });
         }
-      } else if (!vision.configured) {
+      } else if (!aiStructured) {
         visionNotice =
-          'Optional AI structuring is not configured (ANTHROPIC_API_KEY). Using deterministic parser on OCR/user text.';
+          'Optional AI structuring is not configured (GEMINI_API_KEY / ANTHROPIC_API_KEY). Using deterministic parser on OCR/user text.';
       }
+
+      // If we skipped separate OCR and Gemini failed, fall back to OCR once so user isn't left blank
+      if (skipSeparateOcr && !aiStructured && ocr.configured) {
+        for (const item of buffers) {
+          try {
+            const out = await ocr.read(item.buffer, { languages: ['en', 'hi', 'bn'] });
+            await prisma.ocrResult.upsert({
+              where: { scanImageId: item.imageId },
+              update: {
+                provider: out.provider,
+                modelVersion: out.modelVersion ?? null,
+                language: out.language,
+                rawText: out.rawText,
+                blocks: out.blocks as object,
+              },
+              create: {
+                scanImageId: item.imageId,
+                provider: out.provider,
+                modelVersion: out.modelVersion ?? null,
+                language: out.language,
+                rawText: out.rawText,
+                blocks: out.blocks as object,
+              },
+            });
+            if (out.rawText.trim()) mergedText += `${mergedText ? '\n' : ''}${out.rawText.trim()}`;
+          } catch {
+            // Keep visionNotice visible
+          }
+        }
+      }
+
+      const fallbackSegmented = !segmented && mergedText ? segmentOcrText(mergedText) : segmented;
+
+      // Build clean ingredients text from AI structuring when available (strips marketing/address/FSSAI noise)
+      const aiIngredientsText =
+        aiStructured && aiStructured.ingredients.length > 0
+          ? aiStructured.ingredients.join(', ')
+          : null;
+      const cleanEditedText = (aiIngredientsText ?? fallbackSegmented?.ingredientsText ?? mergedText).trim();
+
+      // Merge AI-extracted nutrition (preferred, handles table layouts) with deterministic fallback
+      const rawNut =
+        aiStructured?.nutrition &&
+        Object.values(aiStructured.nutrition).some((v) => v !== null && v !== undefined)
+          ? aiStructured.nutrition
+          : fallbackSegmented?.detectedNutrition ?? null;
+      const normalizedNut = rawNut
+        ? normalizeNutritionUnits(rawNut, {}, 'label_ocr_confirmed').values
+        : null;
+      const detectedBasis =
+        aiStructured?.nutritionBasis ?? fallbackSegmented?.detectedNutritionBasis ?? null;
 
       await prisma.scan.update({
         where: { id: scanId },
         data: {
           status: 'NEEDS_REVIEW',
           progressStage: 'awaiting_review',
-          detectedProductType: segmented?.detectedProductType ?? null,
-          failureCode: ocrNotConfigured ? 'OCR_NOT_CONFIGURED' : null,
-          failureMessage: ocrNotConfigured,
+          detectedProductType:
+            aiStructured?.productType ?? fallbackSegmented?.detectedProductType ?? null,
+          failureCode: ocrNotConfigured && !aiStructured ? 'OCR_NOT_CONFIGURED' : null,
+          failureMessage: ocrNotConfigured && !aiStructured ? ocrNotConfigured : null,
           metadata: {
             ...(typeof scan.metadata === 'object' && scan.metadata ? scan.metadata : {}),
-            segmented,
+            imageSetHash,
+            aiCacheHit: cacheHit,
+            brandName: aiStructured?.brandName ?? null,
+            productName: aiStructured?.productName ?? null,
+            category: aiStructured?.category ?? null,
+            packSize: aiStructured?.packSize ?? null,
+            usageVerdict: aiStructured?.usageVerdict ?? null,
+            editedText: cleanEditedText,
+            rawOcrText: mergedText,
+            segmented: fallbackSegmented,
             aiStructured,
+            detectedNutrition: normalizedNut,
+            detectedNutritionBasis: detectedBasis,
+            claims:
+              aiStructured?.claims?.length
+                ? aiStructured.claims
+                : fallbackSegmented?.claims ?? [],
+            allergens: aiStructured?.allergens ?? [],
+            mayContain: aiStructured?.mayContain ?? [],
             integrationNotices: [ocrNotConfigured, visionNotice].filter(Boolean),
           } as object,
         },
@@ -192,14 +297,15 @@ export async function processScanJob(data: ProcessScanJobData): Promise<void> {
       data: { progressStage: 'identifying_product' },
     });
 
-    const vision = getVisionProvider();
-    let observation: PackagingObservation | null = null;
+    let observation: PackagingObservation | null =
+      (cachedMeta?.observation as PackagingObservation | null | undefined) ?? null;
     let visionNotConfigured: string | null = null;
+    const obsCacheHit = Boolean(observation);
 
-    if (!vision.configured) {
+    if (!observation && !vision.configured) {
       visionNotConfigured =
         'Vision identification is not configured on this server (missing ANTHROPIC_API_KEY). Use manual search or switch to Ingredients Photo Scan.';
-    } else {
+    } else if (!observation && vision.configured) {
       try {
         observation = await vision.describePackaging(
           buffers.map((b) => b.buffer),
@@ -414,6 +520,8 @@ export async function processScanJob(data: ProcessScanJobData): Promise<void> {
             ? `No confident match found from OCR text (${queries[0]}). Tap one of the extracted keywords below, type the product name manually, or scan the ingredients label.`
             : null,
         metadata: {
+          imageSetHash,
+          aiCacheHit: obsCacheHit,
           observation,
           ocrKeywords: uniqueKeywords,
           matchDecision: ranked.decision,

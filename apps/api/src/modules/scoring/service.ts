@@ -200,6 +200,8 @@ export interface ScoredIngredientCard {
   riskLevel: string | null;
   evidenceGrade: string;
   description: string | null;
+  aiSummary?: string | null;
+  aiRole?: string | null;
   regulatoryNotes: unknown;
   allergens: string[];
   allergenFlag: boolean;
@@ -408,19 +410,74 @@ export async function scoreAndPersistProduct(
       product.nutrition.find((n) => n.basis === 'PER_100ML') ??
       null;
 
-    const additives: FoodAdditiveInput[] | null =
-      product.ingredients.length > 0
-        ? product.ingredients
-            .filter((pi) => pi.ingredient?.additive)
-            .map((pi) => ({
-              code: pi.ingredient!.additive!.eNumber,
-              name: pi.ingredient!.canonicalName,
-              riskLevel: pi.ingredient!.additive!.riskLevel,
-              functionClass: pi.ingredient!.additive!.functionClass,
-              evidenceGrade: pi.ingredient!.additive!.evidenceGrade,
-              source: pi.ingredient!.references[0]?.reference.organization ?? null,
-            }))
-        : null;
+    let additives: FoodAdditiveInput[] | null = null;
+    if (product.ingredients.length > 0) {
+      const seenCodes = new Set<string>();
+      const collected: FoodAdditiveInput[] = [];
+      const addRecord = (
+        code: string,
+        name: string,
+        riskLevel: FoodAdditiveInput['riskLevel'],
+        functionClass: string | null,
+        evidenceGrade: FoodAdditiveInput['evidenceGrade'],
+        source: string | null
+      ) => {
+        const key = code.toLowerCase();
+        if (seenCodes.has(key)) return;
+        seenCodes.add(key);
+        collected.push({ code, name, riskLevel, functionClass, evidenceGrade, source });
+      };
+
+      for (const pi of product.ingredients) {
+        if (pi.ingredient?.additive) {
+          addRecord(
+            pi.ingredient.additive.eNumber,
+            pi.ingredient.canonicalName,
+            pi.ingredient.additive.riskLevel,
+            pi.ingredient.additive.functionClass,
+            pi.ingredient.additive.evidenceGrade,
+            pi.ingredient.references[0]?.reference.organization ?? null
+          );
+        }
+      }
+
+      // Also detect E/INS additives nested inside compound ingredients like Seasoning (Acidity Regulators (330, 296, 334)...)
+      const nestedCodes = new Set<string>();
+      for (const pi of product.ingredients) {
+        if (!pi.rawText.includes('(')) continue;
+        const parsedNested = parseIngredientList(pi.rawText);
+        const visit = (items: typeof parsedNested.items) => {
+          for (const it of items) {
+            for (const c of it.eNumbers) nestedCodes.add(c.toLowerCase());
+            for (const c of it.insNumbers) nestedCodes.add(c.toLowerCase());
+            if (it.subIngredients.length > 0) visit(it.subIngredients);
+          }
+        };
+        visit(parsedNested.items);
+      }
+
+      if (nestedCodes.size > 0) {
+        const { records, byId } = await loadIngredientKnowledgeBase();
+        for (const rec of records) {
+          if (rec.kind !== 'ADDITIVE' || !rec.eNumber) continue;
+          const eMatch = nestedCodes.has(rec.eNumber.toLowerCase());
+          const insMatch = rec.insNumber ? nestedCodes.has(rec.insNumber.toLowerCase()) : false;
+          if (!eMatch && !insMatch) continue;
+          const extra = byId.get(rec.id);
+          if (!extra?.additive) continue;
+          addRecord(
+            extra.additive.eNumber,
+            rec.canonicalName,
+            extra.additive.riskLevel,
+            extra.additive.functionClass,
+            extra.additive.evidenceGrade,
+            extra.references[0]?.reference.organization ?? null
+          );
+        }
+      }
+
+      additives = collected;
+    }
 
     const allergens = Array.from(
       new Set(product.ingredients.flatMap((pi) => pi.ingredient?.allergenTags ?? []))

@@ -1,38 +1,52 @@
 import type { Config } from 'tailwindcss';
 
 const config: Config = {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
         forest: {
-          700: '#1F5D3A',
-          800: '#184A2E',
-          900: '#123524',
+          700: 'rgb(var(--forest-700-rgb) / <alpha-value>)',
+          800: 'rgb(var(--forest-800-rgb) / <alpha-value>)',
+          900: 'rgb(var(--forest-900-rgb) / <alpha-value>)',
+        },
+        accent: {
+          DEFAULT: 'rgb(var(--accent-text-rgb) / <alpha-value>)',
+          soft: 'rgb(var(--accent-soft-rgb) / <alpha-value>)',
+          border: 'rgb(var(--accent-border-rgb) / <alpha-value>)',
         },
         mint: {
-          50: '#EAF7F0',
-          100: '#D4EFE0',
-          300: '#A8E0C0',
-          500: '#4DAA7A',
+          50: 'rgb(var(--mint-50-rgb) / <alpha-value>)',
+          100: 'rgb(var(--mint-100-rgb) / <alpha-value>)',
+          300: 'rgb(var(--mint-300-rgb) / <alpha-value>)',
+          500: 'rgb(var(--mint-500-rgb) / <alpha-value>)',
         },
-        canvas: '#FAF8F3',
-        surface: '#FFFFFF',
+        canvas: 'rgb(var(--bg-canvas-rgb) / <alpha-value>)',
+        surface: 'rgb(var(--bg-surface-rgb) / <alpha-value>)',
+        subtle: 'rgb(var(--bg-subtle-rgb) / <alpha-value>)',
+        elevated: 'rgb(var(--bg-elevated-rgb) / <alpha-value>)',
         ink: {
-          DEFAULT: '#25282A',
-          muted: '#576065',
-          subtle: '#6E777C',
+          DEFAULT: 'rgb(var(--text-ink-rgb) / <alpha-value>)',
+          muted: 'rgb(var(--text-muted-rgb) / <alpha-value>)',
+          subtle: 'rgb(var(--text-subtle-rgb) / <alpha-value>)',
         },
-        line: '#E4E2D9',
+        line: {
+          DEFAULT: 'rgb(var(--border-line-rgb) / <alpha-value>)',
+          strong: 'rgb(var(--border-strong-rgb) / <alpha-value>)',
+        },
+        track: 'rgb(var(--track-rgb) / <alpha-value>)',
         caution: {
-          DEFAULT: '#F2C94C',
-          ink: '#5E4300',
-          bg: '#FDF6DC',
+          DEFAULT: 'rgb(var(--caution-rgb) / <alpha-value>)',
+          ink: 'rgb(var(--caution-ink-rgb) / <alpha-value>)',
+          bg: 'rgb(var(--caution-bg-rgb) / <alpha-value>)',
+          border: 'rgb(var(--caution-border-rgb) / <alpha-value>)',
         },
         danger: {
-          DEFAULT: '#D64545',
-          ink: '#8C1F1F',
-          bg: '#FDECEC',
+          DEFAULT: 'rgb(var(--danger-rgb) / <alpha-value>)',
+          ink: 'rgb(var(--danger-ink-rgb) / <alpha-value>)',
+          bg: 'rgb(var(--danger-bg-rgb) / <alpha-value>)',
+          border: 'rgb(var(--danger-border-rgb) / <alpha-value>)',
         },
       },
       fontFamily: {
@@ -40,12 +54,12 @@ const config: Config = {
         sans: ['"Inter"', '"Noto Sans Devanagari"', '"Noto Sans Bengali"', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
-        card: '20px',
-        tile: '24px',
+        card: '14px',
+        tile: '16px',
       },
       boxShadow: {
-        soft: '0 2px 12px rgba(18, 53, 36, 0.05)',
-        elevated: '0 8px 28px rgba(18, 53, 36, 0.08)',
+        soft: 'var(--shadow-soft)',
+        elevated: 'var(--shadow-elevated)',
       },
     },
   },

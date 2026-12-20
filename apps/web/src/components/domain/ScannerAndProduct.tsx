@@ -74,21 +74,21 @@ export function ImageUploader({
           setDragging(false);
           if (!disabled) void handleFiles(e.dataTransfer.files);
         }}
-        className={`relative overflow-hidden rounded-tile border border-dashed p-8 text-center transition-colors ${
+        className={`relative overflow-hidden rounded-card border border-dashed px-6 py-10 text-center transition-colors ${
           dragging
-            ? 'border-forest-700 bg-mint-100/70'
-            : 'border-forest-700/40 bg-mint-50/60'
+            ? 'border-accent bg-accent-soft/70'
+            : 'border-line-strong bg-surface hover:border-accent/60'
         }`}
       >
-        <span className="pointer-events-none absolute left-4 top-4 h-7 w-7 rounded-tl-xl border-l-2 border-t-2 border-forest-700" />
-        <span className="pointer-events-none absolute right-4 top-4 h-7 w-7 rounded-tr-xl border-r-2 border-t-2 border-forest-700" />
-        <span className="pointer-events-none absolute bottom-4 left-4 h-7 w-7 rounded-bl-xl border-b-2 border-l-2 border-forest-700" />
-        <span className="pointer-events-none absolute bottom-4 right-4 h-7 w-7 rounded-br-xl border-b-2 border-r-2 border-forest-700" />
+        <span className="pointer-events-none absolute left-3.5 top-3.5 h-5 w-5 rounded-tl-md border-l-2 border-t-2 border-accent/60" />
+        <span className="pointer-events-none absolute right-3.5 top-3.5 h-5 w-5 rounded-tr-md border-r-2 border-t-2 border-accent/60" />
+        <span className="pointer-events-none absolute bottom-3.5 left-3.5 h-5 w-5 rounded-bl-md border-b-2 border-l-2 border-accent/60" />
+        <span className="pointer-events-none absolute bottom-3.5 right-3.5 h-5 w-5 rounded-br-md border-b-2 border-r-2 border-accent/60" />
 
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-forest-700 shadow-soft">
-          <ImagePlus className="h-6 w-6" aria-hidden="true" />
+        <div className="mx-auto mb-3.5 flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-subtle text-accent">
+          <ImagePlus className="h-5 w-5" aria-hidden="true" />
         </div>
-        <h3 className="font-display text-lg font-semibold text-forest-900">{guidanceTitle}</h3>
+        <h3 className="font-display text-lg font-semibold text-ink">{guidanceTitle}</h3>
         <p className="mx-auto mt-1 max-w-md text-xs text-ink-muted">
           Hold steady in bright, even light. Upload 1 to {MAX_IMAGES_PER_SCAN} photos (JPEG, PNG, or WebP, max 10 MB each).
         </p>
@@ -135,7 +135,7 @@ export function ImageUploader({
           }}
         />
         {checking ? (
-          <p className="mt-3 text-xs font-medium text-forest-700">Checking photo sharpness & lighting…</p>
+          <p className="mt-3 text-xs font-medium text-accent">Checking photo sharpness & lighting…</p>
         ) : null}
       </div>
 
@@ -208,7 +208,7 @@ export function EditableTextReview({
             {lowConfidenceTokens.map((tok, i) => (
               <span
                 key={`${tok}-${i}`}
-                className="rounded-md bg-white/80 px-2 py-0.5 font-mono text-xs text-caution-ink"
+                className="rounded-md border border-caution-border bg-surface px-2 py-0.5 font-mono text-xs text-caution-ink"
               >
                 {tok}
               </span>
@@ -245,9 +245,9 @@ export function ProductCard({
   const imageUrl = !imgFailed ? safeExternalUrl(product.images?.[0]?.storageKey) : null;
 
   return (
-    <Card className="flex flex-col gap-3 p-4 transition-shadow hover:shadow-elevated">
+    <Card className="flex flex-col gap-3 p-4 transition-colors hover:border-line-strong">
       <Link to={`/app/products/${product.id}/analysis`} className="flex items-start gap-3">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-canvas text-xs font-medium text-ink-subtle">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-subtle text-[10px] font-semibold uppercase tracking-wide text-ink-subtle">
           {imageUrl ? (
             <img
               src={imageUrl}
@@ -264,14 +264,14 @@ export function ProductCard({
             {product.brand?.name ?? product.category}
             {product.quantity ? ` · ${product.quantity}` : ''}
           </p>
-          <h3 className="truncate text-base font-semibold text-ink">{product.name}</h3>
+          <h3 className="truncate text-sm font-semibold text-ink">{product.name}</h3>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             {rating ? <RatingBadge rating={rating} size="sm" /> : null}
             {score !== null && score !== undefined ? (
-              <span className="text-xs font-semibold text-ink">{Math.round(score)}/100</span>
+              <span className="tabular-nums text-xs font-semibold text-ink">{Math.round(score)}/100</span>
             ) : null}
           </div>
-          {subtitle ? <p className="mt-1 text-xs text-forest-700">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1 text-xs text-accent">{subtitle}</p> : null}
         </div>
       </Link>
       {action ? <div className="flex justify-end">{action}</div> : null}
@@ -283,7 +283,7 @@ export function CandidateCard({
   candidate,
   onConfirm,
   busy = false,
-  isLikely = false,
+  isPrimary = false,
 }: {
   candidate: {
     id: string;
@@ -307,42 +307,68 @@ export function CandidateCard({
   };
   onConfirm: () => void;
   busy?: boolean;
-  isLikely?: boolean;
+  isPrimary?: boolean;
 }) {
-  const pct = Math.round(candidate.confidence * 100);
+  const [imgFailed, setImgFailed] = useState(false);
+  const imageUrl = !imgFailed ? safeExternalUrl(candidate.product.images?.[0]?.storageKey) : null;
+  const completeness = candidate.product.dataCompleteness ?? 0;
+  const dataLabel =
+    completeness >= 0.8
+      ? { text: 'Full nutrition & ingredients', dot: 'bg-accent' }
+      : completeness > 0
+      ? { text: 'Partial label info', dot: 'bg-caution' }
+      : { text: 'Limited label info', dot: 'bg-ink-subtle' };
+
+  const metaParts = [
+    candidate.product.brand?.name,
+    candidate.product.category,
+    candidate.product.quantity,
+  ].filter(Boolean);
+
   return (
-    <Card className={`p-4 ${isLikely ? 'border-forest-700 ring-1 ring-forest-700/20' : ''}`}>
+    <Card className={isPrimary ? 'border-accent/50 p-5 sm:p-6' : 'p-4'}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            {isLikely ? <Badge tone="forest">Likely match</Badge> : <Badge>#{candidate.rank}</Badge>}
-            <span className="text-xs font-medium text-ink-muted">{pct}% match confidence</span>
+        <div className="flex items-start gap-4">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-subtle text-[10px] font-medium uppercase tracking-wide text-ink-subtle sm:h-[72px] sm:w-[72px]">
+            {imageUrl ? (
+              <img
+                src={imageUrl}
+                alt={candidate.product.name}
+                className="h-full w-full object-cover"
+                onError={() => setImgFailed(true)}
+              />
+            ) : (
+              <span>Pack</span>
+            )}
           </div>
-          <h3 className="text-lg font-semibold text-ink">{candidate.product.name}</h3>
-          <p className="text-sm text-ink-muted">
-            {candidate.product.brand?.name ?? 'Unlisted brand'} · {candidate.product.category}
-            {candidate.product.quantity ? ` · ${candidate.product.quantity}` : ''}
-          </p>
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {candidate.product.dataCompleteness !== undefined && candidate.product.dataCompleteness > 0 ? (
-              <Badge tone={candidate.product.dataCompleteness >= 0.8 ? 'forest' : 'caution'}>
-                {Math.round(candidate.product.dataCompleteness * 100)}% data
-              </Badge>
+          <div className="min-w-0 space-y-1">
+            {isPrimary ? (
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">
+                Best match
+              </p>
             ) : null}
-            {candidate.evidence?.matchedBrandText ? (
-              <Badge tone="mint">Brand: {candidate.evidence.matchedBrandText}</Badge>
+            <h3 className={`font-semibold text-ink ${isPrimary ? 'font-display text-xl' : 'text-base'}`}>
+              {candidate.product.name}
+            </h3>
+            {metaParts.length > 0 ? (
+              <p className="text-sm text-ink-muted">{metaParts.join(' · ')}</p>
             ) : null}
-            {candidate.evidence?.matchedNameText ? (
-              <Badge tone="mint">Name matched</Badge>
-            ) : null}
-            {candidate.evidence?.matchedPackSize ? (
-              <Badge tone="mint">Pack: {candidate.evidence.matchedPackSize}</Badge>
-            ) : null}
+            <p className="inline-flex items-center gap-1.5 pt-0.5 text-xs text-ink-subtle">
+              <span className={`h-1.5 w-1.5 rounded-full ${dataLabel.dot}`} aria-hidden="true" />
+              {dataLabel.text}
+            </p>
           </div>
         </div>
-        <Button onClick={onConfirm} disabled={busy} className="shrink-0">
+
+        <Button
+          onClick={onConfirm}
+          disabled={busy}
+          variant={isPrimary ? 'primary' : 'outline'}
+          size={isPrimary ? 'md' : 'sm'}
+          className="shrink-0"
+        >
           <Check className="h-4 w-4" aria-hidden="true" />
-          Confirm product
+          {busy ? 'Opening…' : isPrimary ? 'Yes, see full report' : 'Select this one'}
         </Button>
       </div>
     </Card>
@@ -381,7 +407,7 @@ export function ComparisonTable({
       label: 'AROGYA Score',
       render: (p) =>
         p.latestAnalysis?.totalScore != null ? (
-          <span className="font-display text-xl font-semibold text-forest-900">
+          <span className="tabular-nums text-lg font-semibold text-ink">
             {Math.round(p.latestAnalysis.totalScore)}/100
           </span>
         ) : (
@@ -449,11 +475,11 @@ export function ComparisonTable({
   ];
 
   return (
-    <div className="overflow-x-auto rounded-card border border-line bg-white shadow-soft">
+    <div className="overflow-x-auto rounded-card border border-line bg-surface">
       <table className="w-full min-w-[540px] border-collapse text-left text-sm">
         <thead>
-          <tr className="border-b border-line bg-canvas/80">
-            <th className="p-4 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+          <tr className="border-b border-line bg-subtle/60">
+            <th className="p-4 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
               Metric
             </th>
             {products.map((p) => (
@@ -469,7 +495,7 @@ export function ComparisonTable({
             <tr key={row.label} className="border-b border-line last:border-0">
               <td className="p-4 font-medium text-ink-muted">{row.label}</td>
               {products.map((p) => (
-                <td key={p.id} className="p-4 text-ink">
+                <td key={p.id} className="tabular-nums p-4 text-ink">
                   {row.render(p)}
                 </td>
               ))}

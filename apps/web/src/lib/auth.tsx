@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { DietaryPreferences } from '@arogya/shared';
 import i18n from '../i18n/index.js';
 import { api, setAccessToken } from './api.js';
@@ -26,6 +27,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -62,11 +64,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         password,
       });
+      queryClient.clear();
       setAccessToken(res.accessToken);
       applyUser(res.user);
       return res.user;
     },
-    [applyUser]
+    [applyUser, queryClient]
   );
 
   const register = useCallback(
@@ -77,11 +80,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
         locale: i18n.language || 'en',
       });
+      queryClient.clear();
       setAccessToken(res.accessToken);
       applyUser(res.user);
       return res.user;
     },
-    [applyUser]
+    [applyUser, queryClient]
   );
 
   const logout = useCallback(async () => {
@@ -91,8 +95,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Clear local session regardless
     }
     setAccessToken(null);
+    queryClient.clear();
     applyUser(null);
-  }, [applyUser]);
+  }, [applyUser, queryClient]);
 
   const refreshUser = useCallback(async () => {
     const me = await api.get<AuthUser>('/users/me');
