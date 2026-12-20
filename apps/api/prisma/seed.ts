@@ -10,8 +10,18 @@
  *
  * NEVER seeds invented/fabricated commercial products.
  */
-import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
+import dotenv from 'dotenv';
 import argon2 from 'argon2';
+
+const localEnv = path.resolve(process.cwd(), '.env');
+const rootEnv = path.resolve(process.cwd(), '../../.env');
+if (fs.existsSync(localEnv)) {
+  dotenv.config({ path: localEnv });
+} else if (fs.existsSync(rootEnv)) {
+  dotenv.config({ path: rootEnv });
+}
 import { PrismaClient } from '@prisma/client';
 import {
   DEFAULT_COSMETIC_RULE_CONFIG,
