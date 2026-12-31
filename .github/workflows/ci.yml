@@ -1,6 +1,4 @@
-   - name: Build shared package
-     run: npm run build:shared
-     name: AROGYA CI
+name: AROGYA CI
 
 on:
   push:
@@ -23,6 +21,9 @@ jobs:
 
       - name: Generate Prisma client
         run: npm run db:generate
+
+      - name: Build shared package
+        run: npm run build:shared
 
       - name: Typecheck
         run: npm run typecheck
