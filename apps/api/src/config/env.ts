@@ -56,13 +56,13 @@ const EnvSchema = z.object({
   OFF_SEARCH_RPM: z.coerce.number().int().positive().default(10),
   OFF_READ_RPM: z.coerce.number().int().positive().default(60),
 
-  OCR_PROVIDER: z.enum(['none', 'google_vision', 'tesseract', 'mock']).default('none'),
+  OCR_PROVIDER: z.enum(['none', 'google_vision', 'gemini', 'tesseract', 'mock']).default('none'),
   GOOGLE_CLOUD_VISION_API_KEY: z.string().optional(),
   TESSERACT_LANGS: z.string().default('eng'),
 
   VISION_PROVIDER: z.enum(['none', 'gemini', 'anthropic', 'mock']).default('none'),
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().default('gemini-2.5-flash-lite'),
+  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default('claude-3-5-sonnet-latest'),
 
