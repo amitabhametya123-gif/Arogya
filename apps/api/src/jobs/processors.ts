@@ -170,7 +170,7 @@ export async function processScanJob(data: ProcessScanJobData): Promise<void> {
         }
       } else if (!vision.configured) {
         visionNotice =
-          'Optional AI structuring is not configured (ANTHROPIC_API_KEY). Using deterministic parser on OCR/user text.';
+          'No vision provider is configured (set VISION_PROVIDER=gemini with GEMINI_API_KEY, or VISION_PROVIDER=anthropic with ANTHROPIC_API_KEY). Using deterministic parser on OCR/user text.';
       }
 
       await prisma.scan.update({
@@ -307,7 +307,7 @@ export async function processScanJob(data: ProcessScanJobData): Promise<void> {
 
     if (!vision.configured) {
       visionNotConfigured =
-        'Vision identification is not configured on this server (missing ANTHROPIC_API_KEY). Use manual search or switch to Ingredients Photo Scan.';
+        'No vision provider is configured on this server (set VISION_PROVIDER=gemini with GEMINI_API_KEY, or VISION_PROVIDER=anthropic with ANTHROPIC_API_KEY). Use manual search or switch to Ingredients Photo Scan.';
     } else {
       try {
         observation = await vision.describePackaging(

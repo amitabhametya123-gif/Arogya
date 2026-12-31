@@ -19,7 +19,7 @@
     "dev:api": "npm run dev --workspace=@arogya/api",
     "dev:web": "npm run dev --workspace=@arogya/web",
     "dev:worker": "npm run dev:worker --workspace=@arogya/api",
-    "typecheck": "npm run typecheck --workspace=@arogya/shared && npm run typecheck --workspace=@arogya/api && npm run typecheck --workspace=@arogya/web",
+    "typecheck": "npm run build:shared && npm run typecheck --workspace=@arogya/shared && npm run typecheck --workspace=@arogya/api && npm run typecheck --workspace=@arogya/web",
     "test": "npm run test --workspace=@arogya/shared && npm run test --workspace=@arogya/api && npm run test --workspace=@arogya/web",
     "test:shared": "npm run test --workspace=@arogya/shared",
     "test:api": "npm run test --workspace=@arogya/api",

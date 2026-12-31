@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, CheckCircle2, Search } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../lib/api.js';
@@ -11,6 +12,12 @@ export function ScanProductPage() {
   const [images, setImages] = useState<ClientImageCheck[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const statusQuery = useQuery({
+    queryKey: ['integrations', 'status'],
+    queryFn: () =>
+      api.get<{ vision: { configured: boolean; provider: string } }>('/integrations/status'),
+  });
 
   const handleUpload = async () => {
     setError(null);
@@ -41,6 +48,16 @@ export function ScanProductPage() {
           Upload front, back, or side photos of a packaged food or cosmetic product to identify candidate matches.
         </p>
       </div>
+
+      {statusQuery.data && !statusQuery.data.vision.configured ? (
+        <div
+          role="status"
+          className="rounded-2xl border border-caution/60 bg-caution-bg px-4 py-3 text-xs leading-relaxed text-caution-ink"
+        >
+          <strong className="font-semibold">Photo identification needs a vision provider.</strong>{' '}
+          Front-of-pack logo recognition is not configured on this server yet. You can still upload a photo (barcodes &amp; printed text will be checked), search manually, or scan the ingredient label directly.
+        </div>
+      ) : null}
 
       <ImageUploader
         items={images}

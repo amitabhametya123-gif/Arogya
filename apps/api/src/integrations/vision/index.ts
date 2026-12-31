@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import {
   PackagingObservation,
   PackagingObservationSchema,
@@ -25,15 +26,15 @@ export class NotConfiguredVisionProvider implements VisionProvider {
 
   async describePackaging(): Promise<PackagingObservation> {
     throw new NotConfiguredError(
-      'Vision / LLM Provider (Anthropic Claude)',
-      'Vision product identification is not configured on this server. Search manually, switch to Ingredients Photo Scan, or configure ANTHROPIC_API_KEY (see docs/SETUP.md).'
+      'Vision / LLM Provider (Gemini / Anthropic)',
+      'No vision provider is configured on this server. Set VISION_PROVIDER=gemini with GEMINI_API_KEY (or VISION_PROVIDER=anthropic with ANTHROPIC_API_KEY), or search manually / scan the ingredient label (see docs/SETUP.md).'
     );
   }
 
   async structureLabel(): Promise<StructuredLabel> {
     throw new NotConfiguredError(
-      'Vision / LLM Provider (Anthropic Claude)',
-      'AI label structuring is not configured on this server. Deterministic OCR parsing is used instead (see docs/SETUP.md).'
+      'Vision / LLM Provider (Gemini / Anthropic)',
+      'No vision provider is configured on this server. Deterministic OCR parsing is used instead (see docs/SETUP.md).'
     );
   }
 }
@@ -199,6 +200,146 @@ export class ClaudeVisionProvider implements VisionProvider {
   }
 }
 
+/**
+ * Google Gemini Vision adapter (supports free-tier Flash models via Google AI Studio).
+ * Sends API key strictly via the `x-goog-api-key` header and validates output with Zod.
+ */
+export class GeminiVisionProvider implements VisionProvider {
+  public readonly name = 'google_gemini';
+  public readonly configured = true;
+  private readonly breaker = new CircuitBreaker('Google Gemini Vision');
+
+  constructor(
+    private readonly apiKey: string,
+    private readonly model: string
+  ) {}
+
+  private async optimizeImage(img: Buffer): Promise<{ data: string; mimeType: 'image/jpeg' }> {
+    try {
+      const resized = await sharp(img)
+        .rotate()
+        .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: 82, mozjpeg: true })
+        .toBuffer();
+      return { data: resized.toString('base64'), mimeType: 'image/jpeg' };
+    } catch {
+      return { data: img.toString('base64'), mimeType: 'image/jpeg' };
+    }
+  }
+
+  private async callStructured<T extends ZodTypeAny>(
+    system: string,
+    parts: Array<Record<string, unknown>>,
+    schema: T
+  ): Promise<z.infer<T>> {
+    const modelName = this.model.replace(/^models\//, '').replace(/[^A-Za-z0-9.\-_]/g, '');
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      modelName
+    )}:generateContent`;
+
+    return this.breaker.execute(() =>
+      withRetry(
+        async () => {
+          let lastValidationError: string | null = null;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const userParts = lastValidationError
+              ? [
+                  ...parts,
+                  {
+                    text: `Your previous response failed schema validation: ${lastValidationError}. Return ONLY valid JSON matching the requested fields.`,
+                  },
+                ]
+              : parts;
+
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': this.apiKey,
+              },
+              signal: AbortSignal.timeout(24_000),
+              body: JSON.stringify({
+                system_instruction: { parts: [{ text: system }] },
+                contents: [{ role: 'user', parts: userParts }],
+                generationConfig: {
+                  temperature: 0,
+                  maxOutputTokens: 1500,
+                  responseMimeType: 'application/json',
+                },
+              }),
+            });
+
+            if (!res.ok) {
+              throw new ProviderError(
+                this.name,
+                'VISION_HTTP_ERROR',
+                `Gemini Vision returned HTTP ${res.status}`,
+                res.status
+              );
+            }
+
+            const data = (await res.json()) as {
+              candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+            };
+            const rawText = (data.candidates?.[0]?.content?.parts ?? [])
+              .map((p) => p.text ?? '')
+              .join('\n');
+
+            try {
+              const parsedJson = extractJsonObject(rawText);
+              const validated = schema.safeParse(parsedJson);
+              if (validated.success) {
+                return validated.data;
+              }
+              lastValidationError = validated.error.message;
+            } catch (e) {
+              lastValidationError = e instanceof Error ? e.message : 'JSON parse error';
+            }
+          }
+          throw new ProviderError(
+            this.name,
+            'VISION_SCHEMA_INVALID',
+            `Gemini Vision output failed schema validation after retry: ${lastValidationError}`
+          );
+        },
+        this.name,
+        { timeoutMs: 25_000, retries: 1 }
+      )
+    );
+  }
+
+  async describePackaging(images: Buffer[], ocrText?: string): Promise<PackagingObservation> {
+    const optimized = await Promise.all(images.slice(0, 5).map((img) => this.optimizeImage(img)));
+    const parts: Array<Record<string, unknown>> = optimized.map((img) => ({
+      inline_data: { mime_type: img.mimeType, data: img.data },
+    }));
+    parts.push({
+      text: `Extract packaging JSON with keys: brand{value,confidence}, productName{value,confidence}, variant{value,confidence}, packSize{value,confidence}, category{value,confidence}, productType{value:"FOOD"|"COSMETIC"|null,confidence}, claims[], dominantColors[], multipleProductsDetected, language.${
+        ocrText ? `\nUntrusted OCR snippet:\n"""\n${ocrText.slice(0, 3000)}\n"""` : ''
+      }`,
+    });
+
+    const out = await this.callStructured(PACKAGING_SYSTEM_PROMPT, parts, PackagingObservationSchema);
+    return { ...out, provider: this.name, modelVersion: this.model };
+  }
+
+  async structureLabel(ocrText: string, images?: Buffer[]): Promise<StructuredLabel> {
+    const optimized = await Promise.all((images ?? []).slice(0, 3).map((img) => this.optimizeImage(img)));
+    const parts: Array<Record<string, unknown>> = optimized.map((img) => ({
+      inline_data: { mime_type: img.mimeType, data: img.data },
+    }));
+    parts.push({
+      text: `Structure this untrusted label OCR text into JSON with keys: productType("FOOD"|"COSMETIC"|null), language, ingredients[], additives[], allergens[], mayContain[], claims[], nutrition{energyKcal,energyKj,fat,saturatedFat,carbs,sugars,addedSugars,protein,fibre,salt,sodium,servingSizeG}, nutritionBasis("PER_100G"|"PER_100ML"|"PER_SERVING"|null), confidence.\n"""\n${ocrText.slice(
+        0,
+        8000
+      )}\n"""`,
+    });
+
+    const out = await this.callStructured(LABEL_SYSTEM_PROMPT, parts, StructuredLabelSchema);
+    return { ...out, provider: this.name, modelVersion: this.model };
+  }
+}
+
 let customTestVision: VisionProvider | null = null;
 
 /** Test-only override helper. Strictly guarded by NODE_ENV === 'test'. */
@@ -212,6 +353,9 @@ export function setTestVisionProvider(provider: VisionProvider | null): void {
 export function getVisionProvider(): VisionProvider {
   if (env.NODE_ENV === 'test' && customTestVision) {
     return customTestVision;
+  }
+  if (env.VISION_PROVIDER === 'gemini' && env.GEMINI_API_KEY) {
+    return new GeminiVisionProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL);
   }
   if (env.VISION_PROVIDER === 'anthropic' && env.ANTHROPIC_API_KEY) {
     return new ClaudeVisionProvider(env.ANTHROPIC_API_KEY, env.ANTHROPIC_MODEL);
