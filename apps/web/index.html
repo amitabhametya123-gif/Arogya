@@ -2,18 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="AROGYA — Know What You Consume. Food and cosmetic label scanner with transparent scoring for India." />
-    <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#101312" media="(prefers-color-scheme: dark)" />
-    <title>AROGYA — Know What You Consume</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="AROGYA — Pehle jaanch lein, Phir khayein. AI-assisted food and cosmetic product analysis with transparent, source-backed scoring." />
+    <meta name="theme-color" content="#1F5D3A" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="AROGYA" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <title>AROGYA — Pehle jaanch lein, Phir khayein.</title>
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem('arogya-theme') || 'system';
-          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          var dark = mode === 'dark' || (mode === 'system' && prefersDark);
-          if (dark) document.documentElement.classList.add('dark');
+          if (localStorage.getItem('arogya-theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
         } catch (e) {}
       })();
     </script>
@@ -23,9 +28,22 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
+    <style>
+      #arogya-boot-loader{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#faf8f3;font-family:Inter,system-ui,sans-serif;color:#576065;font-size:12px;font-weight:500}
+      .dark #arogya-boot-loader{background:#101312;color:#9da8a2}
+      #arogya-boot-loader .ring{width:44px;height:44px;border-radius:9999px;border:2.5px solid #bfe3cc;border-top-color:#1f5d3a;animation:arogya-boot-spin .85s linear infinite}
+      .dark #arogya-boot-loader .ring{border-color:#264636;border-top-color:#57c288}
+      @keyframes arogya-boot-spin{to{transform:rotate(360deg)}}
+      @media (prefers-reduced-motion:reduce){#arogya-boot-loader .ring{animation:none}}
+    </style>
   </head>
   <body class="bg-canvas text-ink antialiased">
-    <div id="root"></div>
+    <div id="root">
+      <div id="arogya-boot-loader" role="status" aria-live="polite">
+        <div class="ring"></div>
+        <span>Loading AROGYA…</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

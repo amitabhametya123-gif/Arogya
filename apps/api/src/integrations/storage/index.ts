@@ -17,11 +17,8 @@ export interface ObjectStorage {
 }
 
 function sanitizeKey(key: string): string {
-  if (!key || key.includes('\0') || key.includes('\\') || path.isAbsolute(key)) {
-    throw new Error('Invalid storage key');
-  }
-  const normalized = path.posix.normalize(key);
-  if (!normalized || normalized.startsWith('..') || normalized.includes('/../') || normalized.startsWith('/')) {
+  const normalized = path.posix.normalize(key).replace(/^(\.\.(\/|\\|$))+/, '');
+  if (!normalized || normalized.includes('..') || normalized.startsWith('/')) {
     throw new Error('Invalid storage key');
   }
   return normalized;
@@ -45,36 +42,19 @@ export class LocalDiskObjectStorage implements ObjectStorage {
     return key;
   }
 
-  private async assertInsideRoot(safeKey: string): Promise<string> {
-    const base = await fs.realpath(this.rootDir).catch(() => this.rootDir);
-    const candidate = path.resolve(base, safeKey);
-    const rel = path.relative(base, candidate);
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
-      throw new Error('Storage path traversal blocked');
-    }
-    // Resolve symlinks if the file already exists
-    try {
-      const targetReal = await fs.realpath(candidate);
-      const realRel = path.relative(base, targetReal);
-      if (!realRel || realRel.startsWith('..') || path.isAbsolute(realRel)) {
-        throw new Error('Storage symlink traversal blocked');
-      }
-      return targetReal;
-    } catch (err) {
-      if (err instanceof Error && err.message.includes('traversal')) throw err;
-      return candidate;
-    }
-  }
-
   async get(key: string): Promise<Buffer> {
     const safe = sanitizeKey(key);
-    const fullPath = await this.assertInsideRoot(safe);
+    const fullPath = path.resolve(this.rootDir, safe);
+    if (!fullPath.startsWith(this.rootDir)) {
+      throw new Error('Storage path traversal blocked');
+    }
     return fs.readFile(fullPath);
   }
 
   async delete(key: string): Promise<void> {
     const safe = sanitizeKey(key);
-    const fullPath = await this.assertInsideRoot(safe);
+    const fullPath = path.resolve(this.rootDir, safe);
+    if (!fullPath.startsWith(this.rootDir)) return;
     await fs.unlink(fullPath).catch(() => {});
   }
 }

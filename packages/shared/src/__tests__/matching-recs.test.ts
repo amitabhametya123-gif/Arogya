@@ -135,4 +135,41 @@ describe('Comparable alternatives selector', () => {
     expect(alts[0]?.productId).toBe('good-alt');
     expect(alts[0]?.reasons.some((r) => r.includes('less sugar'))).toBe(true);
   });
+
+  it('matches comparable food families even under broad root categories', () => {
+    const alts = selectComparableAlternatives(
+      {
+        id: 'n1',
+        type: 'FOOD',
+        name: '2-minutes masala noodles',
+        category: 'plant based foods and beverages',
+        subcategory: 'plant based foods',
+        totalScore: 33,
+        completeness: 1,
+        nutrition: { sugars: 3, saturatedFat: 9, salt: 2.5, fibre: 2, protein: 8 },
+      },
+      [
+        {
+          id: 'n2',
+          type: 'FOOD',
+          name: 'Whole Wheat Noodles',
+          category: 'Instant noodles',
+          totalScore: 76,
+          completeness: 1,
+          nutrition: { sugars: 1, saturatedFat: 1, salt: 0.5, fibre: 7, protein: 12 },
+        },
+        {
+          id: 'j1',
+          type: 'FOOD',
+          name: 'Mineral Water',
+          category: 'plant based foods and beverages',
+          subcategory: 'plant based foods',
+          totalScore: 100,
+          completeness: 1,
+        },
+      ]
+    );
+    expect(alts).toHaveLength(1);
+    expect(alts[0]?.productId).toBe('n2');
+  });
 });

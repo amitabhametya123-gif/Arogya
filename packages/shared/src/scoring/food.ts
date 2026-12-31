@@ -74,48 +74,8 @@ export function calculateFoodScore(
       };
       dataSources.add('Nutri-Score 2023 updated algorithm');
       calculationSteps.push(
-        `Nutrition (60% of score): ${nutritionSubScore}/100 — based on calories, sugar, saturated fat, salt, fibre & protein per 100 g (Nutri-Score 2023 Grade ${ns.grade}).`
+        `Nutrition (${ns.variant}): Nutri-Score raw points = ${ns.rawPoints} (Grade ${ns.grade}) → sub-score ${nutritionSubScore}/100.`
       );
-
-      if (eligibleNutrition.energyKcal != null) {
-        if (eligibleNutrition.energyKcal >= 450) {
-          concerns.push({
-            id: 'high-calories',
-            label: 'High in calories',
-            detail: `${eligibleNutrition.energyKcal} kcal per 100 g/ml`,
-            impact: -10,
-            tag: 'HIGH',
-          });
-        } else if (eligibleNutrition.energyKcal <= 120) {
-          positives.push({
-            id: 'low-calories',
-            label: 'Low in calories',
-            detail: `${eligibleNutrition.energyKcal} kcal per 100 g/ml`,
-            impact: 8,
-            tag: 'LOW',
-          });
-        }
-      }
-
-      if (eligibleNutrition.fat != null) {
-        if (eligibleNutrition.fat >= 20) {
-          concerns.push({
-            id: 'high-fat',
-            label: 'High in fat',
-            detail: `${eligibleNutrition.fat} g fat per 100 g/ml`,
-            impact: -8,
-            tag: 'HIGH',
-          });
-        } else if (eligibleNutrition.fat <= 3) {
-          positives.push({
-            id: 'low-fat',
-            label: 'Low fat',
-            detail: `${eligibleNutrition.fat} g fat per 100 g/ml`,
-            impact: 6,
-            tag: 'LOW',
-          });
-        }
-      }
 
       if (eligibleNutrition.sugars != null) {
         if (eligibleNutrition.sugars <= 5) {
@@ -124,7 +84,6 @@ export function calculateFoodScore(
             label: 'Low sugar',
             detail: `${eligibleNutrition.sugars} g sugars per 100 g/ml`,
             impact: 10,
-            tag: 'LOW',
           });
         } else if (eligibleNutrition.sugars >= 15) {
           concerns.push({
@@ -132,15 +91,6 @@ export function calculateFoodScore(
             label: 'High sugar content',
             detail: `${eligibleNutrition.sugars} g sugars per 100 g/ml`,
             impact: -15,
-            tag: 'HIGH',
-          });
-        } else if (eligibleNutrition.sugars >= 10) {
-          concerns.push({
-            id: 'mod-sugar',
-            label: 'Moderate sugar',
-            detail: `${eligibleNutrition.sugars} g sugars per 100 g/ml`,
-            impact: -6,
-            tag: 'MODERATE',
           });
         }
       }
@@ -152,106 +102,42 @@ export function calculateFoodScore(
             label: 'Low saturated fat',
             detail: `${eligibleNutrition.saturatedFat} g saturated fat per 100 g/ml`,
             impact: 8,
-            tag: 'LOW',
           });
         } else if (eligibleNutrition.saturatedFat >= 5) {
           concerns.push({
             id: 'high-sat-fat',
-            label: 'High in saturated fat',
+            label: 'High saturated fat',
             detail: `${eligibleNutrition.saturatedFat} g saturated fat per 100 g/ml`,
             impact: -12,
-            tag: 'HIGH',
-          });
-        } else if (eligibleNutrition.saturatedFat >= 2.5) {
-          concerns.push({
-            id: 'mod-sat-fat',
-            label: 'Moderate saturated fat',
-            detail: `${eligibleNutrition.saturatedFat} g saturated fat per 100 g/ml`,
-            impact: -5,
-            tag: 'MODERATE',
           });
         }
       }
 
-      if (eligibleNutrition.salt != null) {
-        if (eligibleNutrition.salt >= 1.5) {
-          concerns.push({
-            id: 'high-salt',
-            label: 'Too much salt',
-            detail: `${eligibleNutrition.salt} g salt (${Math.round((eligibleNutrition.salt / 2.5) * 1000)} mg sodium) per 100 g/ml`,
-            impact: -12,
-            tag: 'HIGH',
-          });
-        } else if (eligibleNutrition.salt >= 0.9) {
-          concerns.push({
-            id: 'mod-salt',
-            label: 'Moderate salt',
-            detail: `${eligibleNutrition.salt} g salt (${Math.round((eligibleNutrition.salt / 2.5) * 1000)} mg sodium) per 100 g/ml`,
-            impact: -5,
-            tag: 'MODERATE',
-          });
-        } else if (eligibleNutrition.salt <= 0.3) {
-          positives.push({
-            id: 'low-salt',
-            label: 'Low salt',
-            detail: `${eligibleNutrition.salt} g salt per 100 g/ml`,
-            impact: 6,
-            tag: 'LOW',
-          });
-        }
+      if (eligibleNutrition.salt != null && eligibleNutrition.salt >= 1.5) {
+        concerns.push({
+          id: 'high-salt',
+          label: 'High salt content',
+          detail: `${eligibleNutrition.salt} g salt per 100 g/ml`,
+          impact: -12,
+        });
       }
 
-      if (eligibleNutrition.fibre != null) {
-        if (eligibleNutrition.fibre >= 3) {
-          positives.push({
-            id: 'good-fibre',
-            label: 'Source of fibre',
-            detail: `${eligibleNutrition.fibre} g fibre per 100 g/ml`,
-            impact: 10,
-            tag: 'GOOD',
-          });
-        } else if (
-          (eligibleNutrition.carbs ?? 0) >= 10 ||
-          ((eligibleNutrition.energyKcal ?? 0) >= 200 && eligibleNutrition.carbs == null)
-        ) {
-          if (eligibleNutrition.fibre === 0) {
-            concerns.push({
-              id: 'no-fibre',
-              label: 'No fibre',
-              detail: '0 g fibre per 100 g/ml',
-              impact: -3,
-              tag: 'LOW',
-            });
-          } else if (eligibleNutrition.fibre < 1.5) {
-            concerns.push({
-              id: 'low-fibre',
-              label: 'Low fibre',
-              detail: `${eligibleNutrition.fibre} g fibre per 100 g/ml`,
-              impact: -2,
-              tag: 'LOW',
-            });
-          }
-        }
+      if (eligibleNutrition.fibre != null && eligibleNutrition.fibre >= 3) {
+        positives.push({
+          id: 'good-fibre',
+          label: 'Source of fibre',
+          detail: `${eligibleNutrition.fibre} g fibre per 100 g/ml`,
+          impact: 10,
+        });
       }
 
-      if (eligibleNutrition.protein != null) {
-        if (eligibleNutrition.protein >= 8) {
-          positives.push({
-            id: 'good-protein',
-            label: 'Good protein content',
-            detail: `${eligibleNutrition.protein} g protein per 100 g/ml`,
-            impact: 8,
-            tag: 'GOOD',
-          });
-        } else if (eligibleNutrition.protein >= 5) {
-          positives.push({
-            id: 'some-protein',
-            label: 'Moderate protein',
-            detail: `${eligibleNutrition.protein} g protein per 100 g/ml`,
-            impact: 4,
-            tag: 'OK',
-          });
-        }
+      if (eligibleNutrition.protein != null && eligibleNutrition.protein >= 8) {
+        positives.push({
+          id: 'good-protein',
+          label: 'Good protein content',
+          detail: `${eligibleNutrition.protein} g protein per 100 g/ml`,
+          impact: 8,
+        });
       }
 
       if (ns.fieldsMissing.length > 0) {
@@ -282,15 +168,6 @@ export function calculateFoodScore(
       if (add.source) dataSources.add(add.source);
       if (add.riskLevel === 'LOW') {
         lowPenalty += config.additivePenalties.LOW;
-        concerns.push({
-          id: `additive-${add.code}`,
-          label: `${add.code} (${add.name})`,
-          detail: `Low-risk additive${add.functionClass ? ` (${add.functionClass})` : ''} — limited concern at typical intake`,
-          impact: -config.additivePenalties.LOW,
-          source: add.source ?? undefined,
-          evidenceGrade: add.evidenceGrade,
-          tag: 'LOW RISK',
-        });
       } else if (add.riskLevel === 'MODERATE') {
         modPenalty += config.additivePenalties.MODERATE;
         concerns.push({
@@ -343,34 +220,27 @@ export function calculateFoodScore(
         impact: 10,
       });
     }
-    const safeAdditiveCount = input.additives.filter((a) => a.riskLevel === 'NONE').length;
-    const flaggedCount = input.additives.length - safeAdditiveCount;
     calculationSteps.push(
-      input.additives.length === 0
-        ? 'Additives (30% of score): 100/100 — no food additives found.'
-        : flaggedCount === 0
-        ? `Additives (30% of score): 100/100 — ${safeAdditiveCount} safe additive${safeAdditiveCount === 1 ? '' : 's'} found (${input.additives.map((a) => `${a.name} / ${a.code}`).join(', ')}), no penalty.`
-        : `Additives (30% of score): ${additivesSubScore}/100 — ${flaggedCount} additive${flaggedCount === 1 ? '' : 's'} with concerns deducted points.`
+      `Additives: started at 100, applied penalties (low capped ${cappedLow}, moderate capped ${cappedMod}, high ${highPenalty}) → sub-score ${additivesSubScore}/100.`
     );
   } else {
     missingInfo.push('Ingredient / additive list is missing');
   }
 
-  // 3. Verified organic component (FSSAI Jaivik Bharat / India Organic / PGS-India — only when verified true)
+  // 3. Verified organic component (only included when verified true)
   const includeOrganic = input.organicCertified === true;
   const organicSubScore = includeOrganic ? 100 : null;
   if (includeOrganic) {
     positives.push({
       id: 'organic-certified',
-      label: 'Certified organic (Jaivik Bharat / India Organic)',
-      detail: 'Verified organic certification logo (FSSAI Jaivik Bharat, NPOP / India Organic, or PGS-India) confirmed',
+      label: 'Verified organic',
+      detail: 'Certified organic claim verified from label or database',
       impact: 10,
-      tag: 'CERTIFIED',
     });
-    calculationSteps.push('Organic (Jaivik Bharat / India Organic): verified → 100/100.');
+    calculationSteps.push('Organic: verified certification → 100/100.');
   } else {
     calculationSteps.push(
-      'Organic (Jaivik Bharat / India Organic): not certified or unverified → excluded and weight redistributed proportionally.'
+      'Organic: unverified or absent → excluded and weight redistributed proportionally.'
     );
   }
 
@@ -401,10 +271,10 @@ export function calculateFoodScore(
     },
     {
       key: 'organic',
-      label: 'Organic (Jaivik Bharat)',
+      label: 'Verified organic',
       rawScore: organicSubScore,
       configuredWeight: config.weights.organic,
-      basis: 'FSSAI Jaivik Bharat / NPOP India Organic / PGS-India (excluded unless verified)',
+      basis: 'Included only when certification is verified',
     },
   ];
 
@@ -493,20 +363,6 @@ export function calculateFoodScore(
     )}%).`
   );
 
-  const summaryBits = concerns.slice(0, 2).map((c) => c.label.toLowerCase());
-  const advice =
-    rating === 'EXCELLENT'
-      ? 'Great everyday choice.'
-      : rating === 'GOOD'
-      ? 'Good option for regular use.'
-      : rating === 'POOR'
-      ? summaryBits.length > 0
-        ? `Best eaten occasionally (${summaryBits.join(', ')}).`
-        : 'Best eaten occasionally.'
-      : summaryBits.length > 0
-      ? `Limit this item (${summaryBits.join(', ')}).`
-      : 'Best to avoid or swap for a better option.';
-
   return {
     type: 'FOOD',
     ruleSetVersion,
@@ -520,7 +376,9 @@ export function calculateFoodScore(
     missingInfo,
     overrides,
     allergenNotices: input.allergens ?? [],
-    explanation: `${totalScore}/100 — ${RATING_BANDS[rating].label}. ${advice}`,
+    explanation: `Scored ${totalScore}/100 (${RATING_BANDS[rating].label}) using AROGYA Food methodology (${ruleSetVersion}) at ${Math.round(
+      completeness * 100
+    )}% data completeness.`,
     dataSources: Array.from(dataSources),
     disclaimer: SCORE_DISCLAIMER,
     calculationSteps,

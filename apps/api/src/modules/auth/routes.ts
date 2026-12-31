@@ -17,16 +17,17 @@ import {
   verifyPassword,
 } from '../../lib/crypto.js';
 import { logger } from '../../lib/logger.js';
+import { requireAuth } from '../../middleware/auth.js';
 import { csrfOriginCheck } from '../../middleware/csrf.js';
 import { HttpError } from '../../middleware/errorHandler.js';
-import { authEmailRateLimiter, authRateLimiter } from '../../middleware/rateLimit.js';
+import { authRateLimiter } from '../../middleware/rateLimit.js';
 import { validateBody } from '../../middleware/validate.js';
 
 export const authRouter = Router();
 
 const REFRESH_COOKIE_NAME = 'arogya_refresh';
 
-export function refreshCookieOptions() {
+function refreshCookieOptions() {
   return {
     httpOnly: true,
     secure: env.COOKIE_SECURE || env.NODE_ENV === 'production',
@@ -35,11 +36,6 @@ export function refreshCookieOptions() {
     maxAge: env.JWT_REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000,
     ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
   };
-}
-
-export function clearRefreshCookieOptions() {
-  const { maxAge: _maxAge, ...rest } = refreshCookieOptions();
-  return rest;
 }
 
 function serializeUser(u: {
@@ -80,18 +76,8 @@ async function issueSession(userId: string, userAgent?: string): Promise<string>
   return token;
 }
 
-async function revokeExistingCookieSession(rawToken: unknown): Promise<void> {
-  if (rawToken && typeof rawToken === 'string') {
-    await prisma.session.updateMany({
-      where: { tokenHash: hashOpaqueToken(rawToken), revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-  }
-}
-
 authRouter.post(
   '/register',
-  csrfOriginCheck,
   authRateLimiter,
   validateBody(RegisterRequestSchema),
   async (req, res, next) => {
@@ -115,7 +101,6 @@ authRouter.post(
         },
       });
 
-      await revokeExistingCookieSession(req.cookies?.[REFRESH_COOKIE_NAME]);
       const accessToken = signAccessToken(user);
       const refreshToken = await issueSession(user.id, req.header('user-agent'));
       res.cookie(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions());
@@ -130,19 +115,9 @@ authRouter.post(
   }
 );
 
-let dummyPasswordHashPromise: Promise<string> | null = null;
-function getDummyPasswordHash(): Promise<string> {
-  if (!dummyPasswordHashPromise) {
-    dummyPasswordHashPromise = hashPassword('arogya-dummy-timing-equalizer-value-123');
-  }
-  return dummyPasswordHashPromise;
-}
-
 authRouter.post(
   '/login',
-  csrfOriginCheck,
   authRateLimiter,
-  authEmailRateLimiter,
   validateBody(LoginRequestSchema),
   async (req, res, next) => {
     try {
@@ -150,13 +125,10 @@ authRouter.post(
       const user = await prisma.user.findUnique({ where: { email } });
 
       if (!user || user.deletedAt) {
-        // Equalize timing to avoid revealing whether an account exists
-        await verifyPassword(await getDummyPasswordHash(), password);
         throw new HttpError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
       }
 
-      const now = new Date();
-      if (user.lockedUntil && user.lockedUntil > now) {
+      if (user.lockedUntil && user.lockedUntil > new Date()) {
         throw new HttpError(
           429,
           'ACCOUNT_LOCKED',
@@ -164,24 +136,20 @@ authRouter.post(
         );
       }
 
-      const lockoutExpired = Boolean(user.lockedUntil && user.lockedUntil <= now);
       const ok = await verifyPassword(user.passwordHash, password);
       if (!ok) {
-        const bumped = await prisma.user.update({
+        const nextAttempts = user.failedLoginAttempts + 1;
+        const lockedUntil =
+          nextAttempts >= LOGIN_SECURITY.maxFailedAttempts
+            ? new Date(Date.now() + LOGIN_SECURITY.lockoutMinutes * 60 * 1000)
+            : null;
+        await prisma.user.update({
           where: { id: user.id },
-          data: lockoutExpired
-            ? { failedLoginAttempts: 1, lockedUntil: null }
-            : { failedLoginAttempts: { increment: 1 } },
-          select: { failedLoginAttempts: true },
+          data: {
+            failedLoginAttempts: nextAttempts,
+            lockedUntil,
+          },
         });
-        if (bumped.failedLoginAttempts >= LOGIN_SECURITY.maxFailedAttempts) {
-          await prisma.user.update({
-            where: { id: user.id },
-            data: {
-              lockedUntil: new Date(Date.now() + LOGIN_SECURITY.lockoutMinutes * 60 * 1000),
-            },
-          });
-        }
         throw new HttpError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
       }
 
@@ -190,7 +158,6 @@ authRouter.post(
         data: { failedLoginAttempts: 0, lockedUntil: null },
       });
 
-      await revokeExistingCookieSession(req.cookies?.[REFRESH_COOKIE_NAME]);
       const accessToken = signAccessToken(user);
       const refreshToken = await issueSession(user.id, req.header('user-agent'));
       res.cookie(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions());
@@ -218,30 +185,21 @@ authRouter.post('/refresh', csrfOriginCheck, async (req, res, next) => {
       include: { user: true },
     });
 
-    if (!session || session.expiresAt < new Date() || session.user.deletedAt) {
-      res.clearCookie(REFRESH_COOKIE_NAME, clearRefreshCookieOptions());
+    if (
+      !session ||
+      session.revokedAt ||
+      session.expiresAt < new Date() ||
+      session.user.deletedAt
+    ) {
+      res.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/v1/auth' });
       throw new HttpError(401, 'REFRESH_INVALID', 'Session expired. Please sign in again.');
     }
 
-    // Reuse detection: if a previously revoked refresh token is presented, revoke all user sessions
-    if (session.revokedAt) {
-      await prisma.session.updateMany({
-        where: { userId: session.user.id, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-      res.clearCookie(REFRESH_COOKIE_NAME, clearRefreshCookieOptions());
-      throw new HttpError(401, 'REFRESH_INVALID', 'Session revoked. Please sign in again.');
-    }
-
-    // Atomically rotate refresh token: prevent concurrent replay from minting multiple sessions
-    const revoked = await prisma.session.updateMany({
-      where: { id: session.id, revokedAt: null },
+    // Rotate refresh token: revoke current, issue replacement
+    await prisma.session.update({
+      where: { id: session.id },
       data: { revokedAt: new Date() },
     });
-    if (revoked.count !== 1) {
-      res.clearCookie(REFRESH_COOKIE_NAME, clearRefreshCookieOptions());
-      throw new HttpError(401, 'REFRESH_INVALID', 'Session already rotated. Please sign in again.');
-    }
 
     const newRefresh = await issueSession(session.user.id, req.header('user-agent'));
     const accessToken = signAccessToken(session.user);
@@ -256,16 +214,16 @@ authRouter.post('/refresh', csrfOriginCheck, async (req, res, next) => {
   }
 });
 
-authRouter.post('/logout', csrfOriginCheck, async (req, res, next) => {
+authRouter.post('/logout', csrfOriginCheck, requireAuth, async (req, res, next) => {
   try {
     const rawToken = req.cookies?.[REFRESH_COOKIE_NAME];
     if (rawToken && typeof rawToken === 'string') {
       await prisma.session.updateMany({
-        where: { tokenHash: hashOpaqueToken(rawToken), revokedAt: null },
+        where: { tokenHash: hashOpaqueToken(rawToken), userId: req.user!.id },
         data: { revokedAt: new Date() },
       });
     }
-    res.clearCookie(REFRESH_COOKIE_NAME, clearRefreshCookieOptions());
+    res.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/v1/auth' });
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -274,9 +232,7 @@ authRouter.post('/logout', csrfOriginCheck, async (req, res, next) => {
 
 authRouter.post(
   '/forgot-password',
-  csrfOriginCheck,
   authRateLimiter,
-  authEmailRateLimiter,
   validateBody(ForgotPasswordRequestSchema),
   async (req, res, next) => {
     try {
@@ -285,19 +241,13 @@ authRouter.post(
 
       if (user && !user.deletedAt) {
         const token = generateOpaqueToken();
-        await prisma.$transaction([
-          prisma.passwordResetToken.updateMany({
-            where: { userId: user.id, usedAt: null },
-            data: { usedAt: new Date() },
-          }),
-          prisma.passwordResetToken.create({
-            data: {
-              userId: user.id,
-              tokenHash: hashOpaqueToken(token),
-              expiresAt: new Date(Date.now() + 60 * 60 * 1000),
-            },
-          }),
-        ]);
+        await prisma.passwordResetToken.create({
+          data: {
+            userId: user.id,
+            tokenHash: hashOpaqueToken(token),
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+          },
+        });
         // Email provider is not configured by default — log event without exposing token in API response
         logger.info(
           { userId: user.id },
@@ -319,7 +269,6 @@ authRouter.post(
 
 authRouter.post(
   '/reset-password',
-  csrfOriginCheck,
   authRateLimiter,
   validateBody(ResetPasswordRequestSchema),
   async (req, res, next) => {
@@ -349,7 +298,6 @@ authRouter.post(
         }),
       ]);
 
-      res.clearCookie(REFRESH_COOKIE_NAME, clearRefreshCookieOptions());
       res.json({ ok: true, message: 'Password updated. Please sign in.' });
     } catch (err) {
       next(err);

@@ -158,7 +158,7 @@ export function extractNutritionFromText(text: string): {
   const addedSugars = captureGrams(/added\s+sugars?\s*[:\-–]?\s*(\d+(?:[.,]\d+)?)\s*g\b/i);
   if (addedSugars !== null) nutrition.addedSugars = addedSugars;
 
-  const totalSugars = captureGrams(/(?<!added\s+)(?:total\s+)?sugars?\s*[:\-–]?\s*(\d+(?:[.,]\d+)?)\s*g\b/i);
+  const totalSugars = captureGrams(/(?:total\s+)?sugars?\s*[:\-–]?\s*(\d+(?:[.,]\d+)?)\s*g\b/i);
   if (totalSugars !== null) nutrition.sugars = totalSugars;
 
   const protein = captureGrams(/proteins?\s*[:\-–]?\s*(\d+(?:[.,]\d+)?)\s*g\b/i);

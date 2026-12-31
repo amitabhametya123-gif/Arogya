@@ -5,52 +5,185 @@
 
 @layer base {
   html {
+    -webkit-tap-highlight-color: transparent;
     font-family: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Bengali', system-ui, sans-serif;
-    background-color: var(--bg-canvas);
-    color: var(--text-ink);
+    background-color: var(--arogya-canvas);
+    color: var(--arogya-ink);
     -webkit-font-smoothing: antialiased;
-    color-scheme: light;
-  }
-
-  html.dark {
-    color-scheme: dark;
   }
 
   body {
-    background-color: var(--bg-canvas);
-    color: var(--text-ink);
-    transition: background-color 180ms ease, color 180ms ease;
+    overflow-x: clip;
   }
 
-  h1, h2, h3, .font-display {
+  h1,
+  h2,
+  h3,
+  .font-display {
     font-family: 'Fraunces', 'Noto Sans Devanagari', 'Noto Sans Bengali', Georgia, serif;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent-text);
+    outline: 2px solid var(--arogya-forest-700);
     outline-offset: 2px;
   }
+}
 
-  input[type='number'],
-  .tabular-nums {
-    font-variant-numeric: tabular-nums;
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Prevent iOS Safari from auto-zooming on focused form fields */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }
 
-/* Subtle surface utilities */
-.surface-card {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-line);
-  box-shadow: var(--shadow-soft);
+@keyframes arogya-scan-sweep {
+  0% {
+    transform: translateY(0%);
+    opacity: 0.25;
+  }
+
+  50% {
+    transform: translateY(100%);
+    opacity: 0.85;
+  }
+
+  100% {
+    transform: translateY(0%);
+    opacity: 0.25;
+  }
 }
 
-.recharts-default-tooltip {
-  background-color: var(--bg-elevated) !important;
-  border: 1px solid var(--border-line) !important;
-  border-radius: 8px !important;
-  color: var(--text-ink) !important;
+.scan-sweep-line {
+  animation: arogya-scan-sweep 2.6s ease-in-out infinite;
 }
-.recharts-cartesian-axis-tick-value {
-  fill: var(--text-muted) !important;
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-sweep-line {
+    animation: none;
+    opacity: 0.5;
+    transform: translateY(50%);
+  }
+
+  .arogya-progress-bar,
+  .arogya-leaf-pulse,
+  .arogya-ring-spin {
+    animation: none;
+  }
+}
+
+@keyframes arogya-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+@keyframes arogya-ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes arogya-leaf-pulse {
+
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.85;
+  }
+
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+.arogya-progress-bar {
+  animation: arogya-progress-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.arogya-ring-spin {
+  animation: arogya-ring-spin 0.9s linear infinite;
+}
+
+.arogya-leaf-pulse {
+  animation: arogya-leaf-pulse 1.6s ease-in-out infinite;
+}
+
+/* Adapt hardcoded light utility surfaces smoothly when dark mode is active */
+.dark {
+  color-scheme: dark;
+}
+
+/* Keep headings & accent links bright and readable while forest-700/800/900 stay dark for buttons/tiles */
+.dark .text-forest-900 {
+  color: #e6f4ec;
+}
+
+.dark .text-forest-700 {
+  color: #66d49a;
+}
+
+.dark .hover\:text-forest-700:hover {
+  color: #88e4b3;
+}
+
+.dark .hover\:text-forest-900:hover {
+  color: #ffffff;
+}
+
+.dark .border-forest-700\/25,
+.dark .border-forest-700\/40 {
+  border-color: rgb(102 212 154 / 0.3);
+}
+
+.dark .hover\:border-forest-700:hover {
+  border-color: #66d49a;
+}
+
+.dark .bg-black\/5 {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.dark .hover\:bg-black\/5:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.dark input,
+.dark textarea,
+.dark select {
+  background-color: #131816;
+  color: var(--arogya-ink);
+}
+
+.dark .recharts-tooltip-wrapper .recharts-default-tooltip {
+  background-color: #171d1a !important;
+  border-color: #29352f !important;
+  color: #eceee9 !important;
+}
+
+.dark .recharts-cartesian-axis-tick-value {
+  fill: #a6b2ac;
 }

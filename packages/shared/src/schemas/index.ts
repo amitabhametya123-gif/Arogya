@@ -184,21 +184,7 @@ export const PackagingObservationSchema = z.object({
 });
 export type PackagingObservation = z.infer<typeof PackagingObservationSchema>;
 
-export const AiIngredientInsightSchema = z.object({
-  name: z.string(),
-  role: z.string().nullable().default(null),
-  summary: z.string(),
-  kind: z.enum(['EVERYDAY_FOOD', 'ADDITIVE', 'COSMETIC', 'SPICE', 'OIL_FAT', 'SWEETENER']).default('EVERYDAY_FOOD'),
-  isVegetarian: z.boolean().nullable().default(null),
-});
-export type AiIngredientInsight = z.infer<typeof AiIngredientInsightSchema>;
-
 export const StructuredLabelSchema = z.object({
-  brandName: z.string().nullable().default(null),
-  productName: z.string().nullable().default(null),
-  category: z.string().nullable().default(null),
-  packSize: z.string().nullable().default(null),
-  usageVerdict: z.string().nullable().default(null),
   productType: ProductTypeSchema.nullable().default(null),
   language: z.string().nullable().default(null),
   ingredients: z.array(z.string()).default([]),
@@ -206,7 +192,6 @@ export const StructuredLabelSchema = z.object({
   allergens: z.array(z.string()).default([]),
   mayContain: z.array(z.string()).default([]),
   claims: z.array(z.string()).default([]),
-  ingredientInsights: z.array(AiIngredientInsightSchema).default([]),
   nutrition: NutritionValuesSchema.default({}),
   nutritionBasis: NutritionBasisSchema.nullable().default(null),
   confidence: z.number().min(0).max(1).default(0),
@@ -237,6 +222,10 @@ export const ConfirmScanSchema = z.object({
   nutritionBasis: NutritionBasisSchema.optional(),
   includeEstimates: z.boolean().optional().default(false),
   organicClaimConfirmed: z.boolean().optional().default(false),
+  barcode: z.string().trim().max(64).optional(),
+  productName: z.string().trim().max(200).optional(),
+  brandName: z.string().trim().max(150).optional(),
+  category: z.string().trim().max(120).optional(),
 });
 
 // ---- Products & Submissions ----
@@ -264,19 +253,7 @@ export const ProductSubmissionRequestSchema = z.object({
   ingredientsText: z.string().trim().max(10000).optional(),
   nutrition: NutritionValuesSchema.optional(),
   notes: z.string().trim().max(1000).optional(),
-  imageKeys: z
-    .array(
-      z
-        .string()
-        .max(500)
-        .refine(
-          (k) => !k.includes('..') && !k.startsWith('/') && !k.includes('\\') && !/[\x00-\x1f]/.test(k),
-          'Invalid image key'
-        )
-    )
-    .max(5)
-    .optional()
-    .default([]),
+  imageKeys: z.array(z.string().max(500)).max(5).optional().default([]),
 });
 
 export const FavoriteRequestSchema = z.object({
@@ -287,11 +264,7 @@ export const FavoriteRequestSchema = z.object({
 export const AdminCreateReferenceSchema = z.object({
   title: z.string().trim().min(3).max(300),
   organization: z.string().trim().min(2).max(120),
-  url: z
-    .string()
-    .url()
-    .max(500)
-    .refine((u) => /^https?:\/\//i.test(u), 'Reference URL must use http or https'),
+  url: z.string().url().max(500),
   year: z.number().int().min(1900).max(2100),
   summary: z.string().trim().min(5).max(2000),
   evidenceType: z.string().trim().min(2).max(100),
@@ -303,86 +276,16 @@ export const AdminUpdateVerificationSchema = z.object({
   note: z.string().max(500).optional(),
 });
 
-const RatingCategoryEnum = z.enum(['EXCELLENT', 'GOOD', 'POOR', 'BAD', 'INSUFFICIENT_DATA']);
-const RatingThresholdsSchema = z.object({
-  excellent: z.number().finite().min(0).max(100),
-  good: z.number().finite().min(0).max(100),
-  poor: z.number().finite().min(0).max(100),
-});
-
-export const FoodRuleSetConfigSchema = z.object({
-  weights: z.object({
-    nutrition: z.number().finite().min(0).max(1),
-    additives: z.number().finite().min(0).max(1),
-    organic: z.number().finite().min(0).max(1),
-  }),
-  minCompleteness: z.number().finite().min(0).max(1),
-  additivePenalties: z.object({
-    LOW: z.number().finite().min(0).max(100),
-    MODERATE: z.number().finite().min(0).max(100),
-    HIGH: z.number().finite().min(0).max(100),
-    maxLowTotalPenalty: z.number().finite().min(0).max(100),
-    maxModerateTotalPenalty: z.number().finite().min(0).max(100),
-  }),
-  overrides: z.object({
-    highRiskAdditiveCap: RatingCategoryEnum.nullable(),
-  }),
-  ratingThresholds: RatingThresholdsSchema,
-});
-
-export const CosmeticRuleSetConfigSchema = z.object({
-  weights: z.object({
-    hazardEvidence: z.number().finite().min(0).max(1),
-    regulatoryStatus: z.number().finite().min(0).max(1),
-    exposureContext: z.number().finite().min(0).max(1),
-  }),
-  minCompleteness: z.number().finite().min(0).max(1),
-  hazardPenalties: z.object({
-    LOW: z.number().finite().min(0).max(100),
-    MODERATE: z.number().finite().min(0).max(100),
-    HIGH: z.number().finite().min(0).max(100),
-  }),
-  exposureMultipliers: z.object({
-    LEAVE_ON: z.number().finite().min(0).max(5),
-    RINSE_OFF: z.number().finite().min(0).max(5),
-    LIP: z.number().finite().min(0).max(5),
-    EYE: z.number().finite().min(0).max(5),
-    BABY: z.number().finite().min(0).max(5),
-    UNKNOWN: z.number().finite().min(0).max(5),
-  }),
-  evidenceMultipliers: z.object({
-    STRONG: z.number().finite().min(0).max(2),
-    LIMITED: z.number().finite().min(0).max(2),
-    CONFLICTING: z.number().finite().min(0).max(2),
-    NONE: z.number().finite().min(0).max(2),
-  }),
-  regulatoryPenalties: z.object({
-    RESTRICTED: z.number().finite().min(0).max(100),
-    BANNED: z.number().finite().min(0).max(100),
-  }),
-  positionWeighting: z.object({
-    topThirdMultiplier: z.number().finite().min(0).max(5),
-    middleThirdMultiplier: z.number().finite().min(0).max(5),
-    bottomThirdMultiplier: z.number().finite().min(0).max(5),
-  }),
-  overrides: z.object({
-    bannedIngredientCap: RatingCategoryEnum.nullable(),
-  }),
-  ratingThresholds: RatingThresholdsSchema,
-});
-
-export const RuleSetConfigSchema = z.union([FoodRuleSetConfigSchema, CosmeticRuleSetConfigSchema]);
-
 export const AdminCreateRuleSetSchema = z.object({
   type: ProductTypeSchema,
   version: z.string().trim().min(1).max(40),
   changelog: z.string().trim().min(3).max(1000),
-  config: RuleSetConfigSchema,
+  config: z.record(z.string(), z.unknown()),
 });
 
 export const AdminUpdateRuleSetSchema = z.object({
   changelog: z.string().trim().min(3).max(1000).optional(),
-  config: RuleSetConfigSchema.optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const AdminReviewDecisionSchema = z.object({

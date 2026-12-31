@@ -37,31 +37,31 @@ systemRouter.get('/integrations/status', async (_req, res) => {
     }
   }
 
-  const isProd = env.NODE_ENV === 'production';
   res.json({
     database: {
       configured: databaseConfigured,
       connected: databaseConnected,
-      ...(!isProd ? { setupDoc: 'docs/SETUP.md' } : {}),
+      setupDoc: 'docs/SETUP.md',
     },
     ocr: {
+      provider: ocr.name,
       configured: ocr.configured,
-      ...(!isProd ? { provider: ocr.name, setupDoc: 'docs/SETUP.md' } : {}),
+      setupDoc: 'docs/SETUP.md',
     },
     vision: {
+      provider: vision.name,
       configured: vision.configured,
-      ...(!isProd ? { provider: vision.name, setupDoc: 'docs/SETUP.md' } : {}),
+      setupDoc: 'docs/SETUP.md',
     },
-    ...(!isProd
-      ? {
-          storage: { provider: storage.providerName, configured: true },
-          jobRunner: env.JOB_RUNNER,
-        }
-      : {}),
+    storage: {
+      provider: storage.providerName,
+      configured: true,
+    },
     externalDatabases: {
       openFoodFacts: { configured: true, license: 'ODbL 1.0 / DbCL 1.0' },
       openBeautyFacts: { configured: true, license: 'ODbL 1.0 / DbCL 1.0' },
     },
+    jobRunner: env.JOB_RUNNER,
   });
 });
 

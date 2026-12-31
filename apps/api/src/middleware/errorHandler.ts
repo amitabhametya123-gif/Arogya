@@ -71,24 +71,6 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     return;
   }
 
-  if (
-    err &&
-    typeof err === 'object' &&
-    'code' in err &&
-    ((err as { code?: string }).code === 'LIMIT_FILE_COUNT' ||
-      (err as { code?: string }).code === 'LIMIT_UNEXPECTED_FILE' ||
-      (err as { code?: string }).code === 'LIMIT_PART_COUNT' ||
-      (err as { code?: string }).code === 'LIMIT_FIELD_COUNT')
-  ) {
-    res.status(400).json({
-      error: {
-        code: 'INVALID_UPLOAD',
-        message: 'Upload rejected: too many files or unexpected form field.',
-      },
-    });
-    return;
-  }
-
   if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === 'P2025') {
     res.status(404).json({
       error: {

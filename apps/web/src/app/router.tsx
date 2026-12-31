@@ -1,8 +1,10 @@
 import { lazy, Suspense, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { createBrowserRouter, Navigate, useLocation } from 'react-router-dom';
+import { apiRequest } from '../lib/api.js';
 import { useAuth } from '../lib/auth.js';
 import { AppLayout, PublicLayout } from './layouts/Layouts.js';
-import { Skeleton } from '../components/ui/index.js';
+import { ArogyaLoader } from '../components/ui/index.js';
 
 const LandingPage = lazy(() => import('../pages/landing/LandingPage.js').then((m) => ({ default: m.LandingPage })));
 const LoginPage = lazy(() => import('../pages/auth/AuthPages.js').then((m) => ({ default: m.LoginPage })));
@@ -22,44 +24,52 @@ const HistoryPage = lazy(() => import('../pages/history/HistoryPage.js').then((m
 const FavoritesPage = lazy(() => import('../pages/favorites/FavoritesPage.js').then((m) => ({ default: m.FavoritesPage })));
 const ProfilePage = lazy(() => import('../pages/profile/ProfilePage.js').then((m) => ({ default: m.ProfilePage })));
 const SettingsPage = lazy(() => import('../pages/settings/SettingsPage.js').then((m) => ({ default: m.SettingsPage })));
+const AdminLoginPage = lazy(() => import('../pages/admin/AdminLoginPage.js').then((m) => ({ default: m.AdminLoginPage })));
 const AdminPage = lazy(() => import('../pages/admin/AdminPage.js').then((m) => ({ default: m.AdminPage })));
 
 function PageSuspense({ children }: { children: ReactNode }) {
   return (
-    <Suspense
-      fallback={
-        <div className="space-y-4 p-4">
-          <Skeleton className="h-10 w-56" />
-          <Skeleton className="h-44 w-full" />
-        </div>
-      }
-    >
+    <Suspense fallback={<ArogyaLoader fullHeight label="Loading AROGYA…" />}>
       {children}
     </Suspense>
   );
 }
 
-function RequireGuest({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
-  if (loading) return <Skeleton className="mx-auto my-14 h-72 max-w-md" />;
-  if (user) return <Navigate to="/app" replace />;
-  return <>{children}</>;
-}
-
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <Skeleton className="m-8 h-48" />;
+  if (loading) return <ArogyaLoader fullHeight label="Checking session…" />;
   if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   return <>{children}</>;
 }
 
-function RequireAdmin({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
-  if (loading) return <Skeleton className="m-8 h-48" />;
-  if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== 'ADMIN') return <Navigate to="/app" replace />;
-  return <>{children}</>;
+function RequireAdminSession() {
+  const { user, loading: userLoading } = useAuth();
+  const sessionQuery = useQuery({
+    queryKey: ['admin-session'],
+    queryFn: () =>
+      apiRequest<{ admin: { email: string } }>('/admin/auth/me', {
+        method: 'GET',
+        retryOn401: false,
+      }),
+    retry: false,
+    staleTime: 0,
+  });
+
+  if (sessionQuery.isLoading || userLoading) {
+    return <ArogyaLoader fullHeight label="Checking access…" />;
+  }
+
+  if (sessionQuery.isSuccess && sessionQuery.data?.admin?.email) {
+    return <AdminPage adminEmail={sessionQuery.data.admin.email} />;
+  }
+
+  // Normal logged-in users cannot access /admin — redirect them back to the app
+  if (user) {
+    return <Navigate to="/app" replace />;
+  }
+
+  return <Navigate to="/admin/login" replace />;
 }
 
 export const router = createBrowserRouter([
@@ -67,10 +77,10 @@ export const router = createBrowserRouter([
     element: <PublicLayout />,
     children: [
       { path: '/', element: <PageSuspense><LandingPage /></PageSuspense> },
-      { path: '/login', element: <RequireGuest><PageSuspense><LoginPage /></PageSuspense></RequireGuest> },
-      { path: '/register', element: <RequireGuest><PageSuspense><RegisterPage /></PageSuspense></RequireGuest> },
-      { path: '/forgot-password', element: <RequireGuest><PageSuspense><ForgotPasswordPage /></PageSuspense></RequireGuest> },
-      { path: '/reset-password', element: <RequireGuest><PageSuspense><ResetPasswordPage /></PageSuspense></RequireGuest> },
+      { path: '/login', element: <PageSuspense><LoginPage /></PageSuspense> },
+      { path: '/register', element: <PageSuspense><RegisterPage /></PageSuspense> },
+      { path: '/forgot-password', element: <PageSuspense><ForgotPasswordPage /></PageSuspense> },
+      { path: '/reset-password', element: <PageSuspense><ResetPasswordPage /></PageSuspense> },
     ],
   },
   {
@@ -97,16 +107,16 @@ export const router = createBrowserRouter([
     ],
   },
   {
+    path: '/admin/login',
+    element: <PageSuspense><AdminLoginPage /></PageSuspense>,
+  },
+  {
     path: '/admin',
-    element: (
-      <RequireAdmin>
-        <AppLayout />
-      </RequireAdmin>
-    ),
-    children: [
-      { index: true, element: <PageSuspense><AdminPage /></PageSuspense> },
-      { path: '*', element: <PageSuspense><AdminPage /></PageSuspense> },
-    ],
+    element: <PageSuspense><RequireAdminSession /></PageSuspense>,
+  },
+  {
+    path: '/admin/*',
+    element: <Navigate to="/admin" replace />,
   },
   { path: '*', element: <Navigate to="/" replace /> },
 ]);

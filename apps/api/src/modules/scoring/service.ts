@@ -200,13 +200,9 @@ export interface ScoredIngredientCard {
   riskLevel: string | null;
   evidenceGrade: string;
   description: string | null;
-  aiSummary?: string | null;
-  aiRole?: string | null;
   regulatoryNotes: unknown;
   allergens: string[];
-  allergenFlag: boolean;
   isFragranceAllergen: boolean;
-  regulatoryStatus: 'PERMITTED' | 'RESTRICTED' | 'BANNED' | 'UNKNOWN';
   contestedNote: string | null;
   references: Array<{
     id: string;
@@ -277,11 +273,7 @@ export async function analyzeIngredientsText(params: {
       description: m.matchedRecord?.description ?? null,
       regulatoryNotes: extra?.additive?.regulatoryNotes ?? extra?.cosmeticInfo?.restrictions ?? null,
       allergens: m.detectedAllergens,
-      allergenFlag: extra?.cosmeticInfo?.allergenFlag ?? m.detectedAllergens.length > 0,
       isFragranceAllergen: extra?.cosmeticInfo?.isFragranceAllergen ?? false,
-      regulatoryStatus:
-        (extra?.cosmeticInfo?.regulatoryStatus as ScoredIngredientCard['regulatoryStatus']) ??
-        'UNKNOWN',
       contestedNote: extra?.cosmeticInfo?.contestedNote ?? null,
       references: refs,
       subIngredients: m.subIngredients.map(mapCard),
@@ -341,9 +333,16 @@ export async function analyzeIngredientsText(params: {
       name: c.canonicalName ?? c.rawText,
       position: idx + 1,
       hazardClass: (c.riskLevel as CosmeticIngredientScoringInput['hazardClass']) ?? 'UNKNOWN',
-      allergenFlag: c.allergenFlag,
+      allergenFlag: c.allergens.length > 0,
       isFragranceAllergen: c.isFragranceAllergen,
-      regulatoryStatus: c.regulatoryStatus,
+      regulatoryStatus:
+        (c.regulatoryNotes &&
+          typeof c.regulatoryNotes === 'object' &&
+          'EU_Annex_II' in (c.regulatoryNotes as Record<string, unknown>))
+          ? 'BANNED'
+          : c.regulatoryNotes && Object.keys(c.regulatoryNotes as object).length > 0
+          ? 'RESTRICTED'
+          : 'PERMITTED',
       evidenceGrade: (c.evidenceGrade as CosmeticIngredientScoringInput['evidenceGrade']) ?? 'NONE',
       source: c.references[0]?.organization ?? null,
       contestedNote: c.contestedNote,
@@ -399,7 +398,9 @@ export async function scoreAndPersistProduct(
       ? 'Open Food Facts (ODbL)'
       : product.source === 'OBF'
       ? 'Open Beauty Facts (ODbL)'
-      : `AROGYA ${product.source}`,
+      : product.source === 'USER'
+      ? 'User-uploaded photo (unverified)'
+      : 'AROGYA Admin',
   ];
 
   let result: ScoreCalculationResult;
@@ -410,74 +411,19 @@ export async function scoreAndPersistProduct(
       product.nutrition.find((n) => n.basis === 'PER_100ML') ??
       null;
 
-    let additives: FoodAdditiveInput[] | null = null;
-    if (product.ingredients.length > 0) {
-      const seenCodes = new Set<string>();
-      const collected: FoodAdditiveInput[] = [];
-      const addRecord = (
-        code: string,
-        name: string,
-        riskLevel: FoodAdditiveInput['riskLevel'],
-        functionClass: string | null,
-        evidenceGrade: FoodAdditiveInput['evidenceGrade'],
-        source: string | null
-      ) => {
-        const key = code.toLowerCase();
-        if (seenCodes.has(key)) return;
-        seenCodes.add(key);
-        collected.push({ code, name, riskLevel, functionClass, evidenceGrade, source });
-      };
-
-      for (const pi of product.ingredients) {
-        if (pi.ingredient?.additive) {
-          addRecord(
-            pi.ingredient.additive.eNumber,
-            pi.ingredient.canonicalName,
-            pi.ingredient.additive.riskLevel,
-            pi.ingredient.additive.functionClass,
-            pi.ingredient.additive.evidenceGrade,
-            pi.ingredient.references[0]?.reference.organization ?? null
-          );
-        }
-      }
-
-      // Also detect E/INS additives nested inside compound ingredients like Seasoning (Acidity Regulators (330, 296, 334)...)
-      const nestedCodes = new Set<string>();
-      for (const pi of product.ingredients) {
-        if (!pi.rawText.includes('(')) continue;
-        const parsedNested = parseIngredientList(pi.rawText);
-        const visit = (items: typeof parsedNested.items) => {
-          for (const it of items) {
-            for (const c of it.eNumbers) nestedCodes.add(c.toLowerCase());
-            for (const c of it.insNumbers) nestedCodes.add(c.toLowerCase());
-            if (it.subIngredients.length > 0) visit(it.subIngredients);
-          }
-        };
-        visit(parsedNested.items);
-      }
-
-      if (nestedCodes.size > 0) {
-        const { records, byId } = await loadIngredientKnowledgeBase();
-        for (const rec of records) {
-          if (rec.kind !== 'ADDITIVE' || !rec.eNumber) continue;
-          const eMatch = nestedCodes.has(rec.eNumber.toLowerCase());
-          const insMatch = rec.insNumber ? nestedCodes.has(rec.insNumber.toLowerCase()) : false;
-          if (!eMatch && !insMatch) continue;
-          const extra = byId.get(rec.id);
-          if (!extra?.additive) continue;
-          addRecord(
-            extra.additive.eNumber,
-            rec.canonicalName,
-            extra.additive.riskLevel,
-            extra.additive.functionClass,
-            extra.additive.evidenceGrade,
-            extra.references[0]?.reference.organization ?? null
-          );
-        }
-      }
-
-      additives = collected;
-    }
+    const additives: FoodAdditiveInput[] | null =
+      product.ingredients.length > 0
+        ? product.ingredients
+            .filter((pi) => pi.ingredient?.additive)
+            .map((pi) => ({
+              code: pi.ingredient!.additive!.eNumber,
+              name: pi.ingredient!.canonicalName,
+              riskLevel: pi.ingredient!.additive!.riskLevel,
+              functionClass: pi.ingredient!.additive!.functionClass,
+              evidenceGrade: pi.ingredient!.additive!.evidenceGrade,
+              source: pi.ingredient!.references[0]?.reference.organization ?? null,
+            }))
+        : null;
 
     const allergens = Array.from(
       new Set(product.ingredients.flatMap((pi) => pi.ingredient?.allergenTags ?? []))
@@ -538,16 +484,15 @@ export async function scoreAndPersistProduct(
     );
   }
 
-  // Do not mutate product rows during dry-run rule set previews
-  if (options.overrideRuleSet) {
-    return { result, saved: null };
-  }
-
   // Update cached completeness on product
   await prisma.product.update({
     where: { id: product.id },
     data: { dataCompleteness: result.completeness },
   });
+
+  if (options.overrideRuleSet) {
+    return { result, saved: null };
+  }
 
   const saved = await prisma.analysisResult.create({
     data: {

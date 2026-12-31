@@ -35,15 +35,12 @@ export function signAccessToken(user: { id: string; role: 'USER' | 'ADMIN'; emai
     type: 'access',
   };
   return jwt.sign(payload, env.JWT_ACCESS_SECRET, {
-    algorithm: 'HS256',
     expiresIn: env.JWT_ACCESS_TTL as jwt.SignOptions['expiresIn'],
   });
 }
 
 export function verifyAccessToken(token: string): AccessTokenPayload {
-  const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
-    algorithms: ['HS256'],
-  }) as AccessTokenPayload;
+  const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as AccessTokenPayload;
   if (!decoded || decoded.type !== 'access' || !decoded.sub) {
     throw new Error('Invalid access token');
   }

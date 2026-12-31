@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
-import { api, ApiError } from '../../lib/api.js';
+import { api } from '../../lib/api.js';
 import { ProductCard } from '../../components/domain/ScannerAndProduct.js';
 import { Button, EmptyState, ErrorState, Skeleton } from '../../components/ui/index.js';
 
@@ -28,25 +27,17 @@ export function FavoritesPage() {
       }>('/favorites'),
   });
 
-  const [actionError, setActionError] = useState<string | null>(null);
   const remove = async (productId: string) => {
-    setActionError(null);
-    try {
-      await api.delete(`/favorites/${productId}`);
-      void qc.invalidateQueries({ queryKey: ['favorites'] });
-    } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Could not remove favorite.');
-    }
+    await api.delete(`/favorites/${productId}`);
+    void qc.invalidateQueries({ queryKey: ['favorites'] });
   };
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Favorites</h1>
+        <h1 className="font-display text-3xl font-semibold text-forest-900">Favorites</h1>
         <p className="mt-1 text-sm text-ink-muted">Quick access to products you want to keep track of.</p>
       </div>
-
-      {actionError ? <ErrorState message={actionError} onRetry={() => setActionError(null)} /> : null}
 
       {query.isLoading ? (
         <Skeleton className="h-48" />

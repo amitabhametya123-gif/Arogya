@@ -68,16 +68,6 @@ const FIELDS = [
   'nutrition_data_per',
 ].join(',');
 
-function safeHttpsUrl(raw: unknown): string | null {
-  if (typeof raw !== 'string' || !raw) return null;
-  try {
-    const u = new URL(raw);
-    return u.protocol === 'https:' ? u.toString() : null;
-  } catch {
-    return null;
-  }
-}
-
 function toNum(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
@@ -145,7 +135,10 @@ function mapProduct(
       typeof raw.ingredients_text === 'string' && raw.ingredients_text.trim()
         ? raw.ingredients_text.trim()
         : null,
-    imageUrl: safeHttpsUrl(raw.image_front_url),
+    imageUrl:
+      typeof raw.image_front_url === 'string' && raw.image_front_url.startsWith('http')
+        ? raw.image_front_url
+        : null,
     imageLicense: 'CC BY-SA (Open Food/Beauty Facts)',
     isOrganicCertified: isOrganic,
     nutrition:
@@ -222,7 +215,6 @@ export class OpenFactsClient {
         async () => {
           const res = await fetch(url, {
             headers: { 'User-Agent': this.userAgent, Accept: 'application/json' },
-            signal: AbortSignal.timeout(7500),
           });
           if (res.status === 404) return null;
           if (!res.ok) throw new Error(`${this.source} HTTP ${res.status}`);
@@ -264,7 +256,6 @@ export class OpenFactsClient {
           async () => {
             const res = await fetch(salUrl, {
               headers: { 'User-Agent': this.userAgent, Accept: 'application/json' },
-              signal: AbortSignal.timeout(7500),
             });
             if (!res.ok) throw new Error(`OFF Search-a-licious HTTP ${res.status}`);
             return (await res.json()) as { hits?: Array<Record<string, unknown>> };
@@ -294,7 +285,6 @@ export class OpenFactsClient {
         async () => {
           const res = await fetch(url, {
             headers: { 'User-Agent': this.userAgent, Accept: 'application/json' },
-            signal: AbortSignal.timeout(7500),
           });
           if (!res.ok) throw new Error(`${this.source} search HTTP ${res.status}`);
           return (await res.json()) as { products?: Array<Record<string, unknown>> };

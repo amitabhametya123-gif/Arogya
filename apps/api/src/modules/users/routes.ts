@@ -4,7 +4,6 @@ import { prisma } from '../../db/prisma.js';
 import { getObjectStorage } from '../../integrations/storage/index.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validate.js';
-import { clearRefreshCookieOptions } from '../auth/routes.js';
 
 export const usersRouter = Router();
 usersRouter.use(requireAuth);
@@ -69,6 +68,54 @@ usersRouter.patch('/me', validateBody(UpdateProfileRequestSchema), async (req, r
     res.json({
       ...updated,
       dietaryPrefs: DietaryPreferencesSchema.parse(updated.dietaryPrefs ?? {}),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+usersRouter.get('/me/stats', async (req, res, next) => {
+  try {
+    const userId = req.user!.id;
+    const [user, totalScans, productScans, ingredientScans, totalFavorites, totalSubmissions, scored] =
+      await Promise.all([
+        prisma.user.findUniqueOrThrow({
+          where: { id: userId },
+          select: { createdAt: true },
+        }),
+        prisma.scan.count({ where: { userId } }),
+        prisma.scan.count({ where: { userId, kind: 'PRODUCT' } }),
+        prisma.scan.count({ where: { userId, kind: 'INGREDIENTS' } }),
+        prisma.favorite.count({ where: { userId } }),
+        prisma.productSubmission.count({ where: { userId } }),
+        prisma.analysisResult.findMany({
+          where: { scan: { userId }, totalScore: { not: null } },
+          select: { totalScore: true },
+        }),
+      ]);
+
+    const averageScore =
+      scored.length > 0
+        ? Math.round(
+            scored.reduce((sum, r) => sum + (r.totalScore ?? 0), 0) / scored.length
+          )
+        : null;
+    const msPerDay = 86_400_000;
+    const memberDays = Math.max(
+      1,
+      Math.floor((Date.now() - user.createdAt.getTime()) / msPerDay) + 1
+    );
+
+    res.json({
+      memberSince: user.createdAt,
+      memberDays,
+      totalScans,
+      productScans,
+      ingredientScans,
+      totalFavorites,
+      totalSubmissions,
+      averageScore,
+      scoredCount: scored.length,
     });
   } catch (err) {
     next(err);
@@ -147,7 +194,7 @@ usersRouter.delete('/me', async (req, res, next) => {
     }
 
     await prisma.user.delete({ where: { id: userId } });
-    res.clearCookie('arogya_refresh', clearRefreshCookieOptions());
+    res.clearCookie('arogya_refresh', { path: '/api/v1/auth' });
     res.json({ ok: true, deletedImages: images.length });
   } catch (err) {
     next(err);

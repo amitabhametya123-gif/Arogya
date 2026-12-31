@@ -139,7 +139,7 @@ export async function validateAndProcessImage(
 
   let metadata: sharp.Metadata;
   try {
-    metadata = await sharp(rawBuffer, { animated: false, limitInputPixels: 25_000_000 }).metadata();
+    metadata = await sharp(rawBuffer, { limitInputPixels: 40_000_000 }).metadata();
   } catch {
     throw new HttpError(400, 'INVALID_IMAGE', 'File could not be decoded as a valid image.');
   }
@@ -147,11 +147,8 @@ export async function validateAndProcessImage(
   if (!metadata.width || !metadata.height) {
     throw new HttpError(400, 'INVALID_IMAGE', 'Image dimensions could not be determined.');
   }
-  if ((metadata.pages ?? 1) > 1) {
-    throw new HttpError(400, 'ANIMATED_IMAGE_NOT_SUPPORTED', 'Animated or multi-page images are not supported.');
-  }
 
-  const basePipeline = sharp(rawBuffer, { animated: false, limitInputPixels: 25_000_000 })
+  const basePipeline = sharp(rawBuffer, { limitInputPixels: 40_000_000 })
     .rotate() // auto-rotate from EXIF before stripping metadata
     .resize({
       width: MAX_IMAGE_EDGE_PX,

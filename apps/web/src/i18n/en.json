@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "AROGYA",
-    "tagline": "Know What You Consume. Choose What Is Better."
+    "tagline": "Pehle jaanch lein, Phir khayein."
   },
   "actions": {
     "scanProduct": "Scan Product Photo",

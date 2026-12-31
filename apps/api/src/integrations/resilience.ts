@@ -4,7 +4,6 @@ export interface RetryOptions {
   timeoutMs?: number;
   retries?: number;
   baseDelayMs?: number;
-  shouldRetry?: (err: unknown) => boolean;
 }
 
 export async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
@@ -27,7 +26,6 @@ export async function withRetry<T>(
   const timeoutMs = options.timeoutMs ?? 15000;
   const retries = options.retries ?? 2;
   const baseDelayMs = options.baseDelayMs ?? 300;
-  const shouldRetry = options.shouldRetry ?? (() => true);
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -35,11 +33,9 @@ export async function withRetry<T>(
       return await withTimeout(fn(), timeoutMs, label);
     } catch (err) {
       lastError = err;
-      if (attempt < retries && shouldRetry(err)) {
+      if (attempt < retries) {
         const delay = baseDelayMs * Math.pow(2, attempt);
         await new Promise((resolve) => setTimeout(resolve, delay));
-      } else {
-        break;
       }
     }
   }
