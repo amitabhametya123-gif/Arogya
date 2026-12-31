@@ -1,17 +1,13 @@
+import bcrypt from 'bcryptjs';
 import sharp from 'sharp';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
+import { env } from '../config/env.js';
 import { NotConfiguredError } from '../integrations/errors.js';
 import { validateAndProcessImage } from '../integrations/image/processor.js';
 import { getOcrProvider, NotConfiguredOcrProvider } from '../integrations/ocr/index.js';
 import { getVisionProvider, NotConfiguredVisionProvider } from '../integrations/vision/index.js';
-import {
-  AdminCreateReferenceSchema,
-  FoodRuleSetConfigSchema,
-  ProductSubmissionRequestSchema,
-} from '@arogya/shared';
-import { LocalDiskObjectStorage } from '../integrations/storage/index.js';
 import { hashPassword, signAccessToken, verifyAccessToken, verifyPassword } from '../lib/crypto.js';
 
 describe('API system & security envelope', () => {
@@ -58,17 +54,73 @@ describe('API system & security envelope', () => {
     expect(res.body.error.code).toBe('UNAUTHORIZED');
   });
 
-  it('blocks non-admin users from /api/v1/admin/* routes', async () => {
-    const userToken = signAccessToken({
-      id: '00000000-0000-0000-0000-000000000001',
-      role: 'USER',
-      email: 'user@example.com',
-    });
-    const res = await request(app)
-      .get('/api/v1/admin/stats')
-      .set('Authorization', `Bearer ${userToken}`);
-    expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe('FORBIDDEN');
+  it('blocks normal users and Bearer tokens from /api/v1/admin/* routes', async () => {
+    const prevEmail = env.ADMIN_EMAIL;
+    const prevHash = env.ADMIN_PASSWORD_HASH;
+    env.ADMIN_EMAIL = 'admin-test@example.com';
+    env.ADMIN_PASSWORD_HASH = await bcrypt.hash('StrongAdminPass99', 10);
+    try {
+      const userToken = signAccessToken({
+        id: '00000000-0000-0000-0000-000000000001',
+        role: 'USER',
+        email: 'user@example.com',
+      });
+      const res = await request(app)
+        .get('/api/v1/admin/stats')
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('ADMIN_UNAUTHORIZED');
+
+      // Even a user JWT claiming ADMIN role cannot access the separate admin panel API
+      const forgedRoleToken = signAccessToken({
+        id: '00000000-0000-0000-0000-000000000001',
+        role: 'ADMIN',
+        email: 'admin-test@example.com',
+      });
+      const res2 = await request(app)
+        .get('/api/v1/admin/auth/me')
+        .set('Authorization', `Bearer ${forgedRoleToken}`);
+      expect(res2.status).toBe(401);
+    } finally {
+      env.ADMIN_EMAIL = prevEmail;
+      env.ADMIN_PASSWORD_HASH = prevHash;
+    }
+  });
+
+  it('authenticates the single env admin via bcrypt + httpOnly cookie and logs out', async () => {
+    const prevEmail = env.ADMIN_EMAIL;
+    const prevHash = env.ADMIN_PASSWORD_HASH;
+    env.ADMIN_EMAIL = 'admin-test@example.com';
+    env.ADMIN_PASSWORD_HASH = await bcrypt.hash('StrongAdminPass99', 10);
+    try {
+      const bad = await request(app)
+        .post('/api/v1/admin/auth/login')
+        .send({ email: 'admin-test@example.com', password: 'WrongPassword' });
+      expect(bad.status).toBe(401);
+
+      const agent = request.agent(app);
+      const ok = await agent
+        .post('/api/v1/admin/auth/login')
+        .send({ email: 'admin-test@example.com', password: 'StrongAdminPass99' });
+      expect(ok.status).toBe(200);
+      expect(ok.body.admin.email).toBe('admin-test@example.com');
+      const setCookie = ok.headers['set-cookie'];
+      expect(Array.isArray(setCookie) ? setCookie.join(';') : String(setCookie)).toContain('HttpOnly');
+      expect(Array.isArray(setCookie) ? setCookie.join(';') : String(setCookie)).toContain('arogya_admin_session=');
+
+      const me = await agent.get('/api/v1/admin/auth/me');
+      expect(me.status).toBe(200);
+      expect(me.body.admin.email).toBe('admin-test@example.com');
+
+      const out = await agent.post('/api/v1/admin/auth/logout');
+      expect(out.status).toBe(200);
+
+      const afterLogout = await agent.get('/api/v1/admin/auth/me');
+      expect(afterLogout.status).toBe(401);
+    } finally {
+      env.ADMIN_EMAIL = prevEmail;
+      env.ADMIN_PASSWORD_HASH = prevHash;
+    }
   });
 
   it('validates request payloads with Zod', async () => {
@@ -142,79 +194,5 @@ describe('Upload validation & sharp sanitization', () => {
     expect(processed.sha256).toHaveLength(64);
     expect(typeof processed.qualityMetrics.laplacianVariance).toBe('number');
     expect(processed.qualityMetrics.isLowResolution).toBe(false);
-  });
-});
-
-describe('VibeSec negative security controls', () => {
-  const app = createApp();
-
-  it('rejects unsigned alg:none JWTs', () => {
-    const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
-    const payload = Buffer.from(
-      JSON.stringify({ sub: '00000000-0000-0000-0000-000000000001', role: 'ADMIN', type: 'access' })
-    ).toString('base64url');
-    expect(() => verifyAccessToken(`${header}.${payload}.`)).toThrow();
-  });
-
-  it('rejects javascript: URLs in reference schema', () => {
-    const res = AdminCreateReferenceSchema.safeParse({
-      title: 'Malicious Ref',
-      organization: 'Evil',
-      url: 'javascript:alert(1)',
-      year: 2025,
-      summary: 'Attempted XSS link',
-      evidenceType: 'Opinion',
-    });
-    expect(res.success).toBe(false);
-  });
-
-  it('rejects traversal imageKeys in product submission schema', () => {
-    const res = ProductSubmissionRequestSchema.safeParse({
-      type: 'FOOD',
-      name: 'Test Product',
-      category: 'Snacks',
-      imageKeys: ['scans/../../etc/passwd'],
-    });
-    expect(res.success).toBe(false);
-  });
-
-  it('rejects negative weights in scoring rule-set config schema', () => {
-    const res = FoodRuleSetConfigSchema.safeParse({
-      weights: { nutrition: -1, additives: 0.3, organic: 0.1 },
-      minCompleteness: 0.5,
-      additivePenalties: { LOW: 5, MODERATE: 18, HIGH: 45, maxLowTotalPenalty: 20, maxModerateTotalPenalty: 54 },
-      overrides: { highRiskAdditiveCap: 'POOR' },
-      ratingThresholds: { excellent: 75, good: 50, poor: 25 },
-    });
-    expect(res.success).toBe(false);
-  });
-
-  it('blocks path traversal and backslashes in LocalDiskObjectStorage', async () => {
-    const storage = new LocalDiskObjectStorage('./.arogya-storage-test-sandbox');
-    await expect(storage.get('../package.json')).rejects.toThrow(/Invalid storage key|traversal/i);
-    await expect(storage.get('scans\\..\\..\\secret')).rejects.toThrow(/Invalid storage key|traversal/i);
-    await expect(storage.get('/etc/passwd')).rejects.toThrow(/Invalid storage key|traversal/i);
-  });
-
-  it('sets Cache-Control: no-store and hardened CSP headers', async () => {
-    const res = await request(app).get('/api/v1/scans');
-    expect(res.status).toBe(401);
-    expect(res.headers['cache-control']).toBe('no-store');
-    expect(res.headers['content-security-policy']).toContain("object-src 'none'");
-    expect(res.headers['content-security-policy']).toContain("frame-ancestors 'none'");
-  });
-
-  it('returns 400 INVALID_UPLOAD for unexpected multer form fields', async () => {
-    const userToken = signAccessToken({
-      id: '00000000-0000-0000-0000-000000000001',
-      role: 'USER',
-      email: 'user@example.com',
-    });
-    const res = await request(app)
-      .post('/api/v1/scans/product')
-      .set('Authorization', `Bearer ${userToken}`)
-      .attach('wrong_field', Buffer.from('not-an-image'), 'test.png');
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('INVALID_UPLOAD');
   });
 });

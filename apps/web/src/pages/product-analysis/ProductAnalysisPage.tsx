@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check, ExternalLink, Heart } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { ArrowRight, ExternalLink, GitCompareArrows, Heart } from 'lucide-react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { api, ApiError } from '../../lib/api.js';
-import { pickPer100Nutrition, safeExternalUrl } from '../../lib/formatters.js';
+import { api } from '../../lib/api.js';
 import {
   FactorList,
   IngredientCard,
@@ -18,17 +17,33 @@ import {
   RatingBadge,
   ScoreRing,
 } from '../../components/domain/ScorePrimitives.js';
+import { ProductCard } from '../../components/domain/ScannerAndProduct.js';
 import { Badge, Button, Card, ErrorState, Skeleton, Tabs } from '../../components/ui/index.js';
 
+interface DataSourceInfo {
+  key: 'openfoodfacts' | 'openbeautyfacts' | 'user_photo' | 'admin';
+  label: string;
+  verified: boolean;
+  lookupOrigin: 'database' | 'openfoodfacts' | 'openbeautyfacts' | 'user_photo';
+  url: string | null;
+  license: string;
+}
+
 interface AnalysisPayload {
+  dataSourceInfo?: DataSourceInfo;
   product: {
     id: string;
     name: string;
     type: 'FOOD' | 'COSMETIC';
     category: string;
     quantity?: string | null;
+    barcode?: string | null;
     source: string;
+    verified?: boolean;
     sourceUrl?: string | null;
+    createdAt?: string;
+    updatedAt?: string;
+    dataSourceInfo?: DataSourceInfo;
     brand?: { name: string } | null;
     images?: Array<{ storageKey: string; license?: string | null }>;
     nutrition: Array<{
@@ -97,38 +112,70 @@ interface AnalysisPayload {
 
 export function ProductAnalysisPage() {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const scanId = searchParams.get('scanId');
+  const lookupParam = searchParams.get('lookup');
   const qc = useQueryClient();
   const [tab, setTab] = useState<'nutrition' | 'ingredients' | 'allergens'>('nutrition');
   const [showCalc, setShowCalc] = useState(false);
-  const [favSaved, setFavSaved] = useState(false);
+  const [favBusy, setFavBusy] = useState(false);
   const [favError, setFavError] = useState<string | null>(null);
-  const [imgFailed, setImgFailed] = useState(false);
 
   const query = useQuery({
-    queryKey: ['product-analysis', id],
-    queryFn: () => api.get<AnalysisPayload>(`/products/${id}/analysis`),
+    queryKey: ['product-analysis', id, lookupParam],
+    queryFn: () =>
+      api.get<AnalysisPayload>(
+        `/products/${id}/analysis${lookupParam ? `?lookup=${encodeURIComponent(lookupParam)}` : ''}`
+      ),
   });
 
-  useEffect(() => {
-    setImgFailed(false);
-    setFavSaved(false);
-    setFavError(null);
-    if (query.data?.product.type === 'COSMETIC') {
-      setTab('ingredients');
-    } else if (query.data?.product.type === 'FOOD') {
-      setTab('nutrition');
-    }
-  }, [id, query.data?.product.type]);
+  const alternativesQuery = useQuery({
+    queryKey: ['product-alternatives', id],
+    enabled: Boolean(id && query.data?.analysis.totalScore !== null),
+    queryFn: () =>
+      api.get<{
+        items: Array<{
+          productId: string;
+          scoreDelta: number;
+          reasons: string[];
+          product: {
+            id: string;
+            name: string;
+            type: string;
+            category: string;
+            quantity?: string | null;
+            brand?: { name: string } | null;
+            images?: Array<{ storageKey: string }>;
+            analysisResults?: Array<{ totalScore: number | null; rating: string }>;
+          };
+        }>;
+      }>(`/products/${id}/alternatives`),
+  });
 
-  const addFavorite = async () => {
-    if (!id) return;
+  const favoritesQuery = useQuery({
+    queryKey: ['favorites'],
+    queryFn: () => api.get<{ items: Array<{ productId: string }> }>('/favorites'),
+  });
+
+  const isFavorited = Boolean(
+    id && favoritesQuery.data?.items?.some((f) => f.productId === id)
+  );
+
+  const toggleFavorite = async () => {
+    if (!id || favBusy) return;
+    setFavBusy(true);
     setFavError(null);
     try {
-      await api.post('/favorites', { productId: id });
-      setFavSaved(true);
-      void qc.invalidateQueries({ queryKey: ['favorites'] });
-    } catch (err) {
-      setFavError(err instanceof ApiError ? err.message : 'Could not save favorite.');
+      if (isFavorited) {
+        await api.delete(`/favorites/${id}`);
+      } else {
+        await api.post('/favorites', { productId: id });
+      }
+      await qc.invalidateQueries({ queryKey: ['favorites'] });
+    } catch {
+      setFavError('Could not update favorite. Please try again.');
+    } finally {
+      setFavBusy(false);
     }
   };
 
@@ -146,9 +193,30 @@ export function ProductAnalysisPage() {
   }
 
   const { product, analysis } = query.data;
-  const nut = pickPer100Nutrition(product.nutrition);
-  const imgUrl = !imgFailed ? safeExternalUrl(product.images?.[0]?.storageKey) : null;
-  const safeSourceUrl = safeExternalUrl(product.sourceUrl);
+  const sourceInfo = query.data.dataSourceInfo ?? product.dataSourceInfo;
+  const sourceLabel =
+    sourceInfo?.label ??
+    (product.source === 'OFF'
+      ? 'Open Food Facts'
+      : product.source === 'OBF'
+      ? 'Open Beauty Facts'
+      : product.source === 'USER'
+      ? 'User-uploaded photo'
+      : 'AROGYA Admin');
+  const sourceKey =
+    sourceInfo?.key ??
+    (product.source === 'OFF'
+      ? 'openfoodfacts'
+      : product.source === 'OBF'
+      ? 'openbeautyfacts'
+      : product.source === 'USER'
+      ? 'user_photo'
+      : 'admin');
+  const isVerified = sourceInfo?.verified ?? Boolean(product.verified);
+  const nut = product.nutrition[0];
+  const imgUrl = product.images?.[0]?.storageKey?.startsWith('http')
+    ? product.images[0].storageKey
+    : null;
 
   const subScoreChartData = analysis.subScores
     .filter((s) => s.rawScore !== null)
@@ -156,40 +224,64 @@ export function ProductAnalysisPage() {
 
   return (
     <div className="space-y-6">
+      {scanId ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-mint-300 bg-mint-50 px-4 py-2.5 text-xs text-forest-900">
+          <span>Showing the best match based on pack text &amp; verified ingredient/nutrition data.</span>
+          <Link to={`/app/scan/${scanId}/match?choose=1`} className="font-semibold underline hover:text-forest-700">
+            Wrong product? Switch match →
+          </Link>
+        </div>
+      ) : null}
+
       {/* Header & Score Ring */}
-      <Card className="p-6">
-        <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-start gap-4">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-subtle text-xs font-medium text-ink-subtle">
+      <Card className="p-4 sm:p-6">
+        <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-canvas text-xs font-medium text-ink-subtle sm:h-20 sm:w-20">
               {imgUrl ? (
-                <img
-                  src={imgUrl}
-                  alt={product.name}
-                  className="h-full w-full object-cover"
-                  onError={() => setImgFailed(true)}
-                />
+                <img src={imgUrl} alt={product.name} className="h-full w-full object-cover" />
               ) : (
                 product.type
               )}
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-ink-muted">
                 {product.brand?.name ?? product.category}
                 {product.quantity ? ` · ${product.quantity}` : ''}
               </p>
-              <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+              <h1 className="break-words font-display text-xl font-semibold text-forest-900 sm:text-3xl">
                 {product.name}
               </h1>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <RatingBadge rating={analysis.rating} />
                 <Badge tone="neutral">{product.type}</Badge>
+                <Badge tone={sourceKey === 'user_photo' ? 'caution' : 'mint'}>
+                  Source: {sourceLabel}
+                </Badge>
+                <Badge tone={isVerified ? 'mint' : 'neutral'}>
+                  {isVerified ? 'Verified' : 'Unverified'}
+                </Badge>
                 <Badge tone="neutral">Rule: {analysis.ruleSetVersion}</Badge>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={addFavorite}>
-                  {favSaved ? <Check className="h-3.5 w-3.5 text-accent" /> : <Heart className="h-3.5 w-3.5" />}
-                  {favSaved ? 'Saved' : 'Save favorite'}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant={isFavorited ? 'primary' : 'outline'}
+                  disabled={favBusy}
+                  aria-pressed={isFavorited}
+                  onClick={toggleFavorite}
+                >
+                  <Heart
+                    className={`h-3.5 w-3.5 ${isFavorited ? 'fill-current' : ''}`}
+                    aria-hidden="true"
+                  />
+                  {favBusy ? 'Saving…' : isFavorited ? 'Saved in favorites' : 'Save favorite'}
                 </Button>
+                <Link to={`/app/compare?ids=${product.id}`}>
+                  <Button size="sm" variant="outline">
+                    <GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" /> Compare
+                  </Button>
+                </Link>
                 <Link to={`/app/products/${product.id}/alternatives`}>
                   <Button size="sm" variant="secondary">
                     Better alternatives <ArrowRight className="h-3.5 w-3.5" />
@@ -203,7 +295,7 @@ export function ProductAnalysisPage() {
                   </Link>
                 ) : null}
               </div>
-              {favError ? <p className="mt-2 text-xs text-danger">{favError}</p> : null}
+              {favError ? <p className="mt-1 text-xs text-danger">{favError}</p> : null}
             </div>
           </div>
 
@@ -219,12 +311,12 @@ export function ProductAnalysisPage() {
             <button
               type="button"
               onClick={() => setShowCalc((v) => !v)}
-              className="text-xs font-semibold text-accent hover:underline"
+              className="text-xs font-semibold text-forest-700 hover:underline"
             >
               {showCalc ? 'Hide' : 'Show'} “How this score was calculated”
             </button>
             {showCalc ? (
-              <ul className="space-y-1 rounded-lg border border-line bg-subtle/60 p-3 text-xs text-ink-muted">
+              <ul className="space-y-1 rounded-xl border border-line bg-canvas p-3 text-xs text-ink-muted">
                 {analysis.calculationSteps.map((s, i) => (
                   <li key={i}>• {s}</li>
                 ))}
@@ -239,7 +331,7 @@ export function ProductAnalysisPage() {
                   <XAxis type="number" domain={[0, 100]} hide />
                   <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 12 }} />
                   <Tooltip />
-                  <Bar dataKey="score" fill="var(--forest-700)" radius={[0, 6, 6, 0]} />
+                  <Bar dataKey="score" fill="var(--arogya-mint-500)" radius={[0, 8, 8, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -283,11 +375,11 @@ export function ProductAnalysisPage() {
       {/* Tabs */}
       <Tabs
         tabs={[
-          ...(product.type === 'FOOD' ? [{ id: 'nutrition', label: 'Nutrition' }] : []),
+          { id: 'nutrition', label: 'Nutrition' },
           { id: 'ingredients', label: 'Ingredients', count: product.ingredients.length },
           { id: 'allergens', label: 'Allergens', count: analysis.allergenNotices.length },
         ]}
-        active={product.type === 'COSMETIC' && tab === 'nutrition' ? 'ingredients' : tab}
+        active={tab}
         onChange={(t) => setTab(t as typeof tab)}
       />
 
@@ -371,15 +463,57 @@ export function ProductAnalysisPage() {
         </Card>
       )}
 
+      {/* Inline Better Alternatives */}
+      {alternativesQuery.data && alternativesQuery.data.items.length > 0 ? (
+        <section className="space-y-3" aria-label="Better alternatives">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-2xl font-semibold text-forest-900">
+              Better Alternatives
+            </h2>
+            <Link
+              to={`/app/products/${product.id}/alternatives`}
+              className="text-xs font-medium text-forest-700 hover:underline"
+            >
+              View all →
+            </Link>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {alternativesQuery.data.items.slice(0, 4).map((alt) => (
+              <ProductCard
+                key={alt.productId}
+                product={alt.product}
+                score={alt.product.analysisResults?.[0]?.totalScore}
+                rating={alt.product.analysisResults?.[0]?.rating}
+                subtitle={`+${alt.scoreDelta} pts · ${alt.reasons.join(' · ')}`}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {/* Attribution */}
       <Card className="flex flex-wrap items-center justify-between gap-2 p-4 text-xs text-ink-muted">
-        <span>Data sources: {analysis.dataSources.join(', ') || product.source}</span>
-        {safeSourceUrl ? (
+        <div className="space-y-0.5">
+          <p>
+            <strong>Source:</strong> {sourceLabel} · {isVerified ? 'Verified' : 'Unverified'}
+            {product.barcode ? (
+              <>
+                {' '}· <strong>Barcode:</strong> <span className="font-mono">{product.barcode}</span>
+              </>
+            ) : null}
+          </p>
+          {product.updatedAt ? (
+            <p className="text-[11px] text-ink-subtle">
+              Last updated: {new Date(product.updatedAt).toLocaleDateString()}
+            </p>
+          ) : null}
+        </div>
+        {product.sourceUrl ? (
           <a
-            href={safeSourceUrl}
+            href={product.sourceUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+            className="inline-flex items-center gap-1 font-medium text-forest-700 hover:underline"
           >
             View original record <ExternalLink className="h-3 w-3" />
           </a>

@@ -1,24 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, FileText } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../../lib/api.js';
 import type { ClientImageCheck } from '../../lib/imageQuality.js';
 import { ImageUploader } from '../../components/domain/ScannerAndProduct.js';
 import { IntegrationNotice } from '../../components/domain/ScorePrimitives.js';
-import { Button, Card, ErrorState, Tabs, Textarea } from '../../components/ui/index.js';
+import { Button, Card, ErrorState, Input, Tabs, Textarea } from '../../components/ui/index.js';
 
 export function ScanIngredientsPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialBarcode = searchParams.get('barcode') ?? '';
+  const [barcode, setBarcode] = useState(initialBarcode);
   const [mode, setMode] = useState<'photo' | 'manual'>('photo');
   const [images, setImages] = useState<ClientImageCheck[]>([]);
-  const imagesRef = useRef<ClientImageCheck[]>([]);
-  imagesRef.current = images;
-  useEffect(() => {
-    return () => {
-      for (const item of imagesRef.current) URL.revokeObjectURL(item.previewUrl);
-    };
-  }, []);
   const [manualText, setManualText] = useState('');
   const [productType, setProductType] = useState<'FOOD' | 'COSMETIC'>('FOOD');
   const [submitting, setSubmitting] = useState(false);
@@ -44,6 +40,10 @@ export function ScanIngredientsPage() {
     try {
       const fd = new FormData();
       for (const item of valid) fd.append('images', item.file);
+      const cleanBarcode = barcode.replace(/[^0-9]/g, '');
+      if (cleanBarcode.length >= 8 && cleanBarcode.length <= 14) {
+        fd.append('barcode', cleanBarcode);
+      }
       const scan = await api.upload<{ id: string }>('/scans/ingredients', fd);
       navigate(`/app/scan/${scan.id}/ingredients`);
     } catch (err) {
@@ -61,9 +61,11 @@ export function ScanIngredientsPage() {
     }
     setSubmitting(true);
     try {
+      const cleanBarcode = barcode.replace(/[^0-9]/g, '');
       const scan = await api.post<{ id: string }>('/scans/ingredients/manual', {
         rawText: manualText.trim(),
         productType,
+        ...(cleanBarcode.length >= 8 && cleanBarcode.length <= 14 ? { barcode: cleanBarcode } : {}),
       });
       navigate(`/app/scan/${scan.id}/ingredients`);
     } catch (err) {
@@ -76,13 +78,29 @@ export function ScanIngredientsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+        <h1 className="font-display text-3xl font-semibold text-forest-900">
           Scan Ingredients Photo
         </h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Upload clear photos of the ingredients list (and nutrition table) — you will review and edit the text before scoring.
+          Upload clear photos of the ingredients list (and nutrition table) — you will review and edit the text before scoring and saving it to our database.
         </p>
       </div>
+
+      <Card className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="text-xs text-ink-muted">
+          <p className="font-semibold text-ink">Optional barcode</p>
+          <p>Helps link this label photo to the exact product for future scans.</p>
+        </div>
+        <Input
+          type="text"
+          inputMode="numeric"
+          value={barcode}
+          onChange={(e) => setBarcode(e.target.value)}
+          placeholder="e.g. 8901058851755"
+          className="sm:max-w-[220px]"
+          aria-label="Optional product barcode"
+        />
+      </Card>
 
       {statusQuery.data && !statusQuery.data.ocr.configured ? (
         <IntegrationNotice

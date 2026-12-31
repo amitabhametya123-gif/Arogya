@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { scaleNutritionPerServing } from '@arogya/shared';
 import { api } from '../../lib/api.js';
-import { pickPer100Nutrition } from '../../lib/formatters.js';
 import { MacroDonut, NutrientBar } from '../../components/domain/AnalysisComponents.js';
 import { DisclaimerBanner } from '../../components/domain/ScorePrimitives.js';
 import { Button, Card, ErrorState, Skeleton, Tabs } from '../../components/ui/index.js';
@@ -42,7 +41,7 @@ export function ProductNutritionPage() {
     return <ErrorState message="Could not load nutrition data." onRetry={() => query.refetch()} />;
   }
 
-  const base = pickPer100Nutrition(query.data.nutrition);
+  const base = query.data.nutrition[0];
   const serving =
     base && base.servingSizeG
       ? scaleNutritionPerServing(base, base.servingSizeG)
@@ -54,10 +53,10 @@ export function ProductNutritionPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link to={`/app/products/${id}/analysis`} className="text-xs font-medium text-accent hover:underline">
+          <Link to={`/app/products/${id}/analysis`} className="text-xs font-medium text-forest-700 hover:underline">
             ← Back to analysis
           </Link>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+          <h1 className="mt-1 font-display text-3xl font-semibold text-forest-900">
             Nutrition: {query.data.name}
           </h1>
         </div>

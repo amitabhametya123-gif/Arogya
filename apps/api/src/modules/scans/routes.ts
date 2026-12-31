@@ -21,6 +21,8 @@ import {
   analyzeIngredientsText,
   scoreAndPersistProduct,
 } from '../scoring/service.js';
+import { upsertUserPhotoProduct } from '../products/importer.js';
+import { buildProductSourceInfo, normalizeBarcode } from '../products/source.js';
 
 export const scansRouter = Router();
 scansRouter.use(requireAuth);
@@ -51,7 +53,8 @@ async function assertDailyQuota(userId: string) {
 async function handleCreateScan(
   kind: 'PRODUCT' | 'INGREDIENTS',
   userId: string,
-  files: Express.Multer.File[] | undefined
+  files: Express.Multer.File[] | undefined,
+  rawBarcode?: string
 ) {
   await assertDailyQuota(userId);
 
@@ -61,6 +64,7 @@ async function handleCreateScan(
 
   const maxBytes = env.MAX_UPLOAD_SIZE_MB * 1024 * 1024;
   const storage = getObjectStorage();
+  const cleanBarcode = normalizeBarcode(rawBarcode);
 
   const processedList = [];
   for (const file of files) {
@@ -68,53 +72,30 @@ async function handleCreateScan(
     processedList.push(processed);
   }
 
-  const storedKeys: string[] = [];
-  const scan = await prisma.$transaction(async (tx) => {
-    const startOfDay = new Date();
-    startOfDay.setUTCHours(0, 0, 0, 0);
-    const count = await tx.scan.count({
-      where: { userId, createdAt: { gte: startOfDay } },
-    });
-    if (count >= env.DAILY_SCAN_QUOTA) {
-      throw new HttpError(
-        429,
-        'DAILY_QUOTA_EXCEEDED',
-        `Daily scan quota (${env.DAILY_SCAN_QUOTA}) reached. Please try again tomorrow.`
-      );
-    }
-    return tx.scan.create({
-      data: {
-        userId,
-        kind,
-        status: 'UPLOADED',
-        progressStage: 'uploading',
-      },
-    });
+  const scan = await prisma.scan.create({
+    data: {
+      userId,
+      kind,
+      status: 'UPLOADED',
+      progressStage: 'uploading',
+      metadata: cleanBarcode ? { barcode: cleanBarcode } : {},
+    },
   });
 
-  try {
-    for (const p of processedList) {
-      const storageKey = await storage.put(p.buffer, p.mimeType, p.extension);
-      storedKeys.push(storageKey);
-      await prisma.scanImage.create({
-        data: {
-          scanId: scan.id,
-          storageKey,
-          mimeType: p.mimeType,
-          sizeBytes: p.sizeBytes,
-          width: p.width,
-          height: p.height,
-          sha256: p.sha256,
-          qualityMetrics: p.qualityMetrics as unknown as object,
-        },
-      });
-    }
-  } catch (err) {
-    for (const key of storedKeys) {
-      await storage.delete(key).catch(() => {});
-    }
-    await prisma.scan.delete({ where: { id: scan.id } }).catch(() => {});
-    throw err;
+  for (const p of processedList) {
+    const storageKey = await storage.put(p.buffer, p.mimeType, p.extension);
+    await prisma.scanImage.create({
+      data: {
+        scanId: scan.id,
+        storageKey,
+        mimeType: p.mimeType,
+        sizeBytes: p.sizeBytes,
+        width: p.width,
+        height: p.height,
+        sha256: p.sha256,
+        qualityMetrics: p.qualityMetrics as unknown as object,
+      },
+    });
   }
 
   await enqueueScanJob({ scanId: scan.id });
@@ -133,10 +114,12 @@ scansRouter.post(
   upload.array('images', MAX_IMAGES_PER_SCAN),
   async (req, res, next) => {
     try {
+      const rawBarcode = typeof req.body?.barcode === 'string' ? req.body.barcode : undefined;
       const scan = await handleCreateScan(
         'PRODUCT',
         req.user!.id,
-        req.files as Express.Multer.File[] | undefined
+        req.files as Express.Multer.File[] | undefined,
+        rawBarcode
       );
       res.status(202).json(scan);
     } catch (err) {
@@ -151,10 +134,12 @@ scansRouter.post(
   upload.array('images', MAX_IMAGES_PER_SCAN),
   async (req, res, next) => {
     try {
+      const rawBarcode = typeof req.body?.barcode === 'string' ? req.body.barcode : undefined;
       const scan = await handleCreateScan(
         'INGREDIENTS',
         req.user!.id,
-        req.files as Express.Multer.File[] | undefined
+        req.files as Express.Multer.File[] | undefined,
+        rawBarcode
       );
       res.status(202).json(scan);
     } catch (err) {
@@ -172,11 +157,13 @@ scansRouter.post(
     z.object({
       rawText: z.string().trim().min(1).max(25000),
       productType: z.enum(['FOOD', 'COSMETIC']).optional(),
+      barcode: z.string().trim().max(64).optional(),
     })
   ),
   async (req, res, next) => {
     try {
       await assertDailyQuota(req.user!.id);
+      const cleanBarcode = normalizeBarcode(req.body.barcode);
       const scan = await prisma.scan.create({
         data: {
           userId: req.user!.id,
@@ -187,6 +174,7 @@ scansRouter.post(
           metadata: {
             manualEntry: true,
             editedText: req.body.rawText,
+            ...(cleanBarcode ? { barcode: cleanBarcode } : {}),
           },
         },
       });
@@ -279,8 +267,11 @@ scansRouter.get(
           },
         },
       });
-      if (!scan || (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN')) {
+      if (!scan) {
         throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
+      }
+      if (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
+        throw new HttpError(403, 'FORBIDDEN', 'You do not have access to this scan.');
       }
       res.json(scan);
     } catch (err) {
@@ -301,8 +292,9 @@ scansRouter.get(
         where: { id: String(req.params.id) },
         select: { userId: true },
       });
-      if (!scan || (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN')) {
-        throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
+      if (!scan) throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
+      if (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
+        throw new HttpError(403, 'FORBIDDEN', 'Access denied.');
       }
 
       const image = await prisma.scanImage.findFirst({
@@ -313,7 +305,6 @@ scansRouter.get(
       const buffer = await getObjectStorage().get(image.storageKey);
       res.setHeader('Content-Type', image.mimeType);
       res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.setHeader('Content-Security-Policy', "default-src 'none'");
       res.setHeader('Cache-Control', 'private, max-age=300');
       res.send(buffer);
     } catch (err) {
@@ -332,8 +323,9 @@ scansRouter.patch(
         where: { id: String(req.params.id) },
         include: { images: { orderBy: { createdAt: 'asc' }, include: { ocrResult: true } } },
       });
-      if (!scan || (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN')) {
-        throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
+      if (!scan) throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
+      if (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
+        throw new HttpError(403, 'FORBIDDEN', 'Access denied.');
       }
 
       const firstOcr = scan.images.find((i) => i.ocrResult)?.ocrResult;
@@ -378,8 +370,9 @@ scansRouter.post(
         where: { id: String(req.params.id) },
         include: { images: { where: { deletedAt: null } } },
       });
-      if (!scan || (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN')) {
-        throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
+      if (!scan) throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
+      if (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
+        throw new HttpError(403, 'FORBIDDEN', 'Access denied.');
       }
 
       const files = req.files as Express.Multer.File[] | undefined;
@@ -434,20 +427,13 @@ scansRouter.post(
           candidates: true,
         },
       });
-      if (!scan || (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN')) {
-        throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
+      if (!scan) throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
+      if (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
+        throw new HttpError(403, 'FORBIDDEN', 'Access denied.');
       }
 
       // Option 1: Product Photo Scan confirmation (mandatory user confirmation of candidate)
       if (req.body.productId) {
-        const targetProduct = await prisma.product.findUnique({
-          where: { id: req.body.productId },
-          select: { id: true },
-        });
-        if (!targetProduct) {
-          throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'Selected product was not found.');
-        }
-
         await prisma.productMatchCandidate.updateMany({
           where: { scanId: scan.id, productId: req.body.productId },
           data: { selected: true, rejected: false },
@@ -501,15 +487,11 @@ scansRouter.post(
         .map((i) => i.ocrResult?.editedText ?? i.ocrResult?.rawText ?? '')
         .filter(Boolean)
         .join('\n');
-      const metaEdited =
-        typeof meta.editedText === 'string' && meta.editedText.trim()
-          ? meta.editedText
-          : undefined;
-      const bodyEdited =
-        typeof req.body.editedText === 'string' && req.body.editedText.trim()
-          ? req.body.editedText
-          : undefined;
-      const finalText = (bodyEdited ?? metaEdited ?? ocrCombined).trim();
+      const finalText = (
+        req.body.editedText ??
+        (typeof meta.editedText === 'string' ? meta.editedText : '') ??
+        ocrCombined
+      ).trim();
 
       if (!finalText) {
         throw new HttpError(
@@ -520,20 +502,60 @@ scansRouter.post(
       }
 
       const productType = req.body.productType ?? scan.detectedProductType ?? 'FOOD';
+      const nutrition =
+        req.body.nutrition ?? (meta.editedNutrition as Record<string, number> | null) ?? null;
+      const nutritionBasis =
+        req.body.nutritionBasis ??
+        (meta.editedNutritionBasis as 'PER_100G' | 'PER_100ML' | 'PER_SERVING' | undefined) ??
+        'PER_100G';
+      const organicClaimConfirmed =
+        req.body.organicClaimConfirmed ?? Boolean(meta.organicClaimConfirmed);
+      const effectiveBarcode = normalizeBarcode(
+        req.body.barcode ?? (typeof meta.barcode === 'string' ? meta.barcode : null)
+      );
+
       const analyzed = await analyzeIngredientsText({
         rawText: finalText,
         productType,
         cosmeticForm: req.body.cosmeticForm ?? (scan.cosmeticForm as 'LEAVE_ON' | undefined) ?? 'LEAVE_ON',
         foodCategoryVariant:
           req.body.foodCategoryVariant ?? (scan.foodCategoryVariant as 'GENERAL' | undefined) ?? 'GENERAL',
-        nutrition: req.body.nutrition ?? (meta.editedNutrition as Record<string, number> | null) ?? null,
+        nutrition,
         includeEstimates: req.body.includeEstimates,
-        organicClaimConfirmed: req.body.organicClaimConfirmed ?? Boolean(meta.organicClaimConfirmed),
+        organicClaimConfirmed,
       });
+
+      // Save/update product in PostgreSQL with source = "user_photo" and verified = false
+      const { product: savedProduct, created: productCreated } = await upsertUserPhotoProduct({
+        scanId: scan.id,
+        barcode: effectiveBarcode,
+        type: productType,
+        name: req.body.productName ?? (typeof meta.productName === 'string' ? meta.productName : null),
+        brandName: req.body.brandName ?? (typeof meta.brandName === 'string' ? meta.brandName : null),
+        category: req.body.category ?? null,
+        ingredientsText: finalText,
+        nutrition,
+        nutritionBasis,
+        organicCertified: organicClaimConfirmed ? true : null,
+        cosmeticForm:
+          productType === 'COSMETIC'
+            ? (req.body.cosmeticForm ?? (scan.cosmeticForm as string | undefined) ?? 'LEAVE_ON')
+            : null,
+        imageStorageKey: scan.images[0]?.storageKey ?? null,
+        completeness: analyzed.result.completeness,
+      });
+
+      const dataSourceInfo = buildProductSourceInfo(savedProduct, 'user_photo');
+      const dataSources = [
+        savedProduct.source === 'USER'
+          ? 'User-uploaded photo (unverified)'
+          : dataSourceInfo.label,
+      ];
 
       const saved = await prisma.analysisResult.create({
         data: {
           scanId: scan.id,
+          productId: savedProduct.id,
           ruleSetId: analyzed.ruleSetId,
           ruleSetVersion: analyzed.result.ruleSetVersion,
           totalScore: analyzed.result.totalScore,
@@ -546,39 +568,11 @@ scansRouter.post(
           allergenNotices: analyzed.result.allergenNotices as unknown as object,
           explanation: analyzed.result.explanation,
           calculationSteps: analyzed.result.calculationSteps as unknown as object,
-          dataSources: analyzed.result.dataSources as unknown as object,
+          dataSources: dataSources as unknown as object,
           completeness: analyzed.result.completeness,
           includeEstimates: Boolean(req.body.includeEstimates),
         },
       });
-
-      const aiStructured = (meta.aiStructured as { ingredientInsights?: Array<{ name: string; role?: string | null; summary: string; kind?: string }> } | null) ?? null;
-      const aiInsights = aiStructured?.ingredientInsights ?? [];
-
-      const normKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-      const enrichWithAiNote = (card: (typeof analyzed.ingredientCards)[number]): (typeof analyzed.ingredientCards)[number] => {
-        const subEnriched = card.subIngredients.map(enrichWithAiNote);
-        if (card.description || card.status === 'MATCHED') {
-          return { ...card, subIngredients: subEnriched };
-        }
-        const target = normKey(card.canonicalName ?? card.rawText);
-        const targetHead = normKey((card.canonicalName ?? card.rawText).split('(')[0] ?? '');
-        const match = aiInsights.find((ins) => {
-          const ik = normKey(ins.name);
-          const ih = normKey(ins.name.split('(')[0] ?? '');
-          return (
-            (ik && (ik === target || ik === targetHead)) ||
-            (ih && (ih === targetHead || targetHead.includes(ih) || ih.includes(targetHead)))
-          );
-        });
-        return {
-          ...card,
-          aiSummary: match?.summary ?? null,
-          aiRole: match?.role ?? null,
-          subIngredients: subEnriched,
-        };
-      };
-      const enrichedCards = analyzed.ingredientCards.map(enrichWithAiNote);
 
       await prisma.scan.update({
         where: { id: scan.id },
@@ -590,9 +584,11 @@ scansRouter.post(
           failureMessage: null,
           metadata: {
             ...meta,
+            barcode: effectiveBarcode,
+            productId: savedProduct.id,
+            lookupSource: 'user_photo',
             editedText: finalText,
-            organicClaimConfirmed: Boolean(req.body.organicClaimConfirmed ?? meta.organicClaimConfirmed),
-            ingredientCards: enrichedCards,
+            ingredientCards: analyzed.ingredientCards,
             contains: analyzed.contains,
             mayContain: analyzed.mayContain,
           } as object,
@@ -618,9 +614,16 @@ scansRouter.post(
       res.json({
         scanId: scan.id,
         savedId: saved.id,
+        productId: savedProduct.id,
+        product: {
+          ...savedProduct,
+          dataSourceInfo,
+        },
+        productCreated,
+        dataSourceInfo,
         productType,
-        analysis: analyzed.result,
-        ingredientCards: enrichedCards,
+        analysis: { ...analyzed.result, dataSources },
+        ingredientCards: analyzed.ingredientCards,
         contains: analyzed.contains,
         mayContain: analyzed.mayContain,
       });
@@ -639,8 +642,9 @@ scansRouter.delete(
         where: { id: String(req.params.id) },
         include: { images: true },
       });
-      if (!scan || (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN')) {
-        throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
+      if (!scan) throw new HttpError(404, 'SCAN_NOT_FOUND', 'Scan not found.');
+      if (scan.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
+        throw new HttpError(403, 'FORBIDDEN', 'Access denied.');
       }
 
       const storage = getObjectStorage();

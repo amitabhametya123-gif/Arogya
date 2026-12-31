@@ -1,0 +1,46 @@
+{
+  "name": "AROGYA",
+  "short_name": "AROGYA",
+  "description": "Pehle jaanch lein, Phir khayein. Scan food and cosmetic barcodes or ingredient labels for transparent scores.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#1F5D3A",
+  "background_color": "#FAF8F3",
+  "categories": ["health", "food", "lifestyle"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Scan Barcode / Product",
+      "short_name": "Scan",
+      "url": "/app/scan/product",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Scan Ingredients",
+      "short_name": "Label",
+      "url": "/app/scan/ingredients",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

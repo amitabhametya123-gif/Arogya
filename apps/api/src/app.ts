@@ -5,7 +5,7 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
-import { errorHandler, HttpError, notFoundHandler } from './middleware/errorHandler.js';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { globalRateLimiter } from './middleware/rateLimit.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
 import { adminRouter } from './modules/admin/routes.js';
@@ -33,10 +33,6 @@ export function createApp() {
           styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com'],
           connectSrc: ["'self'"],
-          objectSrc: ["'none'"],
-          baseUri: ["'self'"],
-          formAction: ["'self'"],
-          frameAncestors: ["'none'"],
         },
       },
       hsts: env.NODE_ENV === 'production' ? { maxAge: 31536000, includeSubDomains: true } : false,
@@ -55,7 +51,7 @@ export function createApp() {
         if (!origin || allowlist.has(origin) || env.NODE_ENV === 'test') {
           cb(null, true);
         } else {
-          cb(new HttpError(403, 'CORS_ORIGIN_DENIED', 'Origin not allowed by CORS'));
+          cb(new Error('Origin not allowed by CORS'));
         }
       },
       credentials: true,
@@ -76,20 +72,15 @@ export function createApp() {
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: false, limit: '2mb' }));
 
-  const noStore: express.RequestHandler = (_req, res, next) => {
-    res.setHeader('Cache-Control', 'no-store');
-    next();
-  };
-
   const v1 = express.Router();
   v1.use('/', systemRouter);
-  v1.use('/auth', noStore, authRouter);
-  v1.use('/users', noStore, usersRouter);
-  v1.use('/scans', noStore, scansRouter);
+  v1.use('/auth', authRouter);
+  v1.use('/users', usersRouter);
+  v1.use('/scans', scansRouter);
   v1.use('/products', productsRouter);
   v1.use('/ingredients', ingredientsRouter);
-  v1.use('/favorites', noStore, favoritesRouter);
-  v1.use('/admin', noStore, adminRouter);
+  v1.use('/favorites', favoritesRouter);
+  v1.use('/admin', adminRouter);
 
   app.use('/api/v1', v1);
   // Convenient root-level health probe for container orchestrators

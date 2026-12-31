@@ -1,6 +1,6 @@
 # AROGYA — System Architecture
 
-> **Tagline:** "Know What You Consume. Choose What Is Better."  
+> **Tagline:** "Pehle jaanch lein, Phir khayein."  
 > **Scope:** Mobile-first, AI-assisted food and cosmetic product analysis web application.  
 > **Core Principle:** Zero fabricated data. AI reads, structures, and explains verified text; deterministic, versioned code computes scores; nutrition and ingredient claims always carry provenance.
 

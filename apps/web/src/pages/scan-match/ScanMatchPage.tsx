@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../../lib/api.js';
 import { CandidateCard } from '../../components/domain/ScannerAndProduct.js';
-import { IntegrationNotice, ScanProcessingCard } from '../../components/domain/ScorePrimitives.js';
+import { IntegrationNotice } from '../../components/domain/ScorePrimitives.js';
 import { Button, Card, EmptyState, ErrorState, Input, Modal, Skeleton, Textarea } from '../../components/ui/index.js';
 
 interface ScanDetail {
@@ -13,7 +12,14 @@ interface ScanDetail {
   progressStage?: string | null;
   failureCode?: string | null;
   failureMessage?: string | null;
-  metadata?: { matchDecision?: string; integrationNotices?: string[]; ocrKeywords?: string[] };
+  metadata?: {
+    matchDecision?: string;
+    integrationNotices?: string[];
+    ocrKeywords?: string[];
+    autoMatchedProductId?: string | null;
+    barcode?: string | null;
+    lookupSource?: 'database' | 'openfoodfacts' | 'openbeautyfacts' | 'user_photo' | 'none';
+  };
   candidates: Array<{
     id: string;
     productId: string;
@@ -38,10 +44,11 @@ interface ScanDetail {
 
 export function ScanMatchPage() {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const forceChoose = searchParams.get('choose') === '1';
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [confirming, setConfirming] = useState<string | null>(null);
-  const [showOthers, setShowOthers] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [manualQuery, setManualQuery] = useState('');
   const [showSubmitModal, setShowSubmitModal] = useState(false);
@@ -51,15 +58,24 @@ export function ScanMatchPage() {
   const [subType, setSubType] = useState<'FOOD' | 'COSMETIC'>('FOOD');
   const [subIngredients, setSubIngredients] = useState('');
   const [subSaved, setSubSaved] = useState(false);
-  const [subError, setSubError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   const scanQuery = useQuery({
     queryKey: ['scan', id],
     queryFn: () => api.get<ScanDetail>(`/scans/${id}`),
     refetchInterval: (q) =>
-      q.state.data && ['UPLOADED', 'PROCESSING'].includes(q.state.data.status) ? 800 : false,
+      q.state.data && ['UPLOADED', 'PROCESSING'].includes(q.state.data.status) ? 1500 : false,
   });
+
+  // Automatically jump straight to the best matched product's score/analysis page
+  // unless the user explicitly clicked "Switch match" (?choose=1).
+  useEffect(() => {
+    const autoId = scanQuery.data?.metadata?.autoMatchedProductId;
+    const lookup = scanQuery.data?.metadata?.lookupSource;
+    if (!forceChoose && scanQuery.data?.status === 'COMPLETE' && autoId) {
+      const lookupParam = lookup && lookup !== 'none' ? `&lookup=${encodeURIComponent(lookup)}` : '';
+      navigate(`/app/products/${autoId}/analysis?scanId=${id}${lookupParam}`, { replace: true });
+    }
+  }, [scanQuery.data, forceChoose, id, navigate]);
 
   const searchQuery = useQuery({
     queryKey: ['manual-match-search', manualQuery],
@@ -84,15 +100,8 @@ export function ScanMatchPage() {
     }
   };
 
-  const openSubmitModal = () => {
-    setSubSaved(false);
-    setSubError(null);
-    setShowSubmitModal(true);
-  };
-
   const submitUnknownProduct = async () => {
-    setSubError(null);
-    setSubmitting(true);
+    setError(null);
     try {
       await api.post('/products/submissions', {
         type: subType,
@@ -103,9 +112,7 @@ export function ScanMatchPage() {
       });
       setSubSaved(true);
     } catch (err) {
-      setSubError(err instanceof ApiError ? err.message : 'Submission failed.');
-    } finally {
-      setSubmitting(false);
+      setError(err instanceof ApiError ? err.message : 'Submission failed.');
     }
   };
 
@@ -125,120 +132,67 @@ export function ScanMatchPage() {
 
   const scan = scanQuery.data;
 
-  // Prefer the best match with highest confidence, then most complete data, then explicit pack size
-  const sortedCandidates = [...scan.candidates].sort((a, b) => {
-    if (Math.abs(b.confidence - a.confidence) > 0.02) return b.confidence - a.confidence;
-    const compDiff = (b.product.dataCompleteness ?? 0) - (a.product.dataCompleteness ?? 0);
-    if (compDiff !== 0) return compDiff;
-    const aHasSize = a.product.quantity ? 1 : 0;
-    const bHasSize = b.product.quantity ? 1 : 0;
-    return bHasSize - aHasSize;
-  });
-
-  const topCandidate = sortedCandidates[0] ?? null;
-  const otherCandidates = sortedCandidates.slice(1);
-  const normName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const topNorm = topCandidate ? normName(topCandidate.product.name) : '';
-  const allSameName =
-    topCandidate !== null &&
-    otherCandidates.length > 0 &&
-    otherCandidates.every((c) => normName(c.product.name) === topNorm);
-  const hasClearSingleChoice =
-    topCandidate !== null &&
-    (scan.metadata?.matchDecision === 'LIKELY_MATCH' ||
-      otherCandidates.length === 0 ||
-      allSameName);
-
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-          {['UPLOADED', 'PROCESSING'].includes(scan.status)
-            ? 'Checking your photo…'
-            : hasClearSingleChoice
-            ? 'Is this your product?'
-            : sortedCandidates.length > 1
-            ? 'Which product is this?'
-            : 'Product match'}
+        <h1 className="font-display text-3xl font-semibold text-forest-900">
+          Identification Results
         </h1>
         <p className="mt-1 text-sm text-ink-muted">
-          {hasClearSingleChoice
-            ? 'Tap below to view its score, ingredients, and daily takeaway.'
-            : sortedCandidates.length > 1
-            ? 'Pick the closest match to view its full report.'
-            : 'Search below or scan the back-of-pack ingredients label instead.'}
+          Confirm the exact product below before AROGYA computes the analysis.
         </p>
       </div>
 
       {['UPLOADED', 'PROCESSING'].includes(scan.status) ? (
-        <ScanProcessingCard
-          title="Identifying your product…"
-          stage={scan.progressStage}
-          steps={[
-            { key: 'checking_quality', label: 'Checking photo quality & orientation' },
-            { key: 'identifying_product', label: 'Reading pack branding & matching databases' },
-            { key: 'awaiting_confirmation', label: 'Finding the best match' },
-          ]}
-        />
+        <Card className="relative overflow-hidden p-8 text-center">
+          <div className="scan-sweep-line pointer-events-none absolute inset-x-0 top-0 h-1 bg-forest-700" />
+          <p className="text-base font-medium text-forest-900">
+            Processing scan ({scan.progressStage ?? scan.status})…
+          </p>
+        </Card>
       ) : null}
 
       {scan.failureMessage ? (
-        <IntegrationNotice
-          title={scan.failureCode ?? 'Notice'}
-          message={scan.failureMessage}
-        />
+        scan.failureCode === 'VISION_NOT_CONFIGURED' || scan.failureCode === 'OCR_NOT_CONFIGURED' ? (
+          <IntegrationNotice
+            title={scan.failureCode}
+            message={scan.failureMessage}
+          />
+        ) : (
+          <Card className="border-caution/70 bg-caution-bg p-4 text-sm text-caution-ink">
+            <p className="font-semibold">
+              {scan.failureCode === 'PRODUCT_NOT_FOUND_BARCODE'
+                ? 'Not found in our database or Open Food Facts'
+                : scan.failureCode === 'UNKNOWN_PRODUCT'
+                ? 'Could not auto-identify this photo'
+                : scan.failureCode ?? 'Notice'}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed">{scan.failureMessage}</p>
+            {scan.failureCode === 'PRODUCT_NOT_FOUND_BARCODE' ? (
+              <Link
+                to={`/app/scan/ingredients${scan.metadata?.barcode ? `?barcode=${encodeURIComponent(scan.metadata.barcode)}` : ''}`}
+                className="mt-3 inline-block"
+              >
+                <Button size="sm">Upload Ingredient Label Photo</Button>
+              </Link>
+            ) : null}
+          </Card>
+        )
       ) : null}
 
       {error ? <ErrorState message={error} onRetry={() => setError(null)} /> : null}
 
-      {sortedCandidates.length > 0 ? (
+      {scan.candidates.length > 0 ? (
         <div className="space-y-3">
-          {topCandidate ? (
+          {scan.candidates.map((c, idx) => (
             <CandidateCard
-              candidate={topCandidate}
-              isPrimary
-              busy={confirming === topCandidate.productId}
-              onConfirm={() => confirmProduct(topCandidate.productId)}
+              key={c.id}
+              candidate={c}
+              isLikely={scan.metadata?.matchDecision === 'LIKELY_MATCH' && idx === 0}
+              busy={confirming === c.productId}
+              onConfirm={() => confirmProduct(c.productId)}
             />
-          ) : null}
-
-          {otherCandidates.length > 0 && hasClearSingleChoice ? (
-            <div className="space-y-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setShowOthers((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
-              >
-                {showOthers ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                {allSameName
-                  ? `Wrong pack size? See ${otherCandidates.length} other ${otherCandidates.length === 1 ? 'listing' : 'listings'}`
-                  : `Not this one? See ${otherCandidates.length} other ${otherCandidates.length === 1 ? 'match' : 'matches'}`}
-              </button>
-              {showOthers ? (
-                <div className="space-y-2.5">
-                  {otherCandidates.map((c) => (
-                    <CandidateCard
-                      key={c.id}
-                      candidate={c}
-                      busy={confirming === c.productId}
-                      onConfirm={() => confirmProduct(c.productId)}
-                    />
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : otherCandidates.length > 0 ? (
-            <div className="space-y-2.5">
-              {otherCandidates.map((c) => (
-                <CandidateCard
-                  key={c.id}
-                  candidate={c}
-                  busy={confirming === c.productId}
-                  onConfirm={() => confirmProduct(c.productId)}
-                />
-              ))}
-            </div>
-          ) : null}
+          ))}
         </div>
       ) : !['UPLOADED', 'PROCESSING'].includes(scan.status) ? (
         <EmptyState
@@ -246,10 +200,10 @@ export function ScanMatchPage() {
           description="Try searching manually below, scan the ingredient label directly, or submit this product for our review queue."
           action={
             <div className="flex flex-wrap justify-center gap-2">
-              <Link to="/app/scan/ingredients">
-                <Button>Scan Ingredients Instead</Button>
+              <Link to={`/app/scan/ingredients${scan.metadata?.barcode ? `?barcode=${encodeURIComponent(scan.metadata.barcode)}` : ''}`}>
+                <Button>Upload Ingredient Label Photo</Button>
               </Link>
-              <Button variant="outline" onClick={openSubmitModal}>
+              <Button variant="outline" onClick={() => setShowSubmitModal(true)}>
                 Submit Product for Review
               </Button>
             </div>
@@ -272,7 +226,7 @@ export function ScanMatchPage() {
                     prev.toLowerCase().includes(kw.toLowerCase()) ? prev : `${prev} ${kw}`.trim()
                   )
                 }
-                className="rounded-md border border-accent-border bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent transition-colors hover:bg-mint-100"
+                className="rounded-full border border-mint-300 bg-mint-50 px-2.5 py-0.5 text-xs font-medium text-forest-900 hover:bg-mint-100"
               >
                 + {kw}
               </button>
@@ -302,7 +256,7 @@ export function ScanMatchPage() {
           </div>
         ) : null}
         <div className="flex flex-wrap gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={openSubmitModal}>
+          <Button variant="outline" size="sm" onClick={() => setShowSubmitModal(true)}>
             None of these — submit product
           </Button>
           <Link to="/app/scan/ingredients">
@@ -316,7 +270,7 @@ export function ScanMatchPage() {
       <Modal open={showSubmitModal} title="Submit Unknown Product" onClose={() => setShowSubmitModal(false)}>
         {subSaved ? (
           <div className="space-y-4">
-            <p className="text-sm text-accent">
+            <p className="text-sm text-forest-700">
               Thank you! Your submission is queued for admin review. No unverified product was added live.
             </p>
             <Button onClick={() => setShowSubmitModal(false)}>Close</Button>
@@ -344,17 +298,12 @@ export function ScanMatchPage() {
               value={subIngredients}
               onChange={(e) => setSubIngredients(e.target.value)}
             />
-            {subError ? (
-              <p role="alert" className="rounded-xl bg-danger-bg px-3 py-2 text-xs text-danger-ink">
-                {subError}
-              </p>
-            ) : null}
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setShowSubmitModal(false)}>
                 Cancel
               </Button>
-              <Button onClick={submitUnknownProduct} disabled={submitting || !subName.trim() || !subCat.trim()}>
-                {submitting ? 'Submitting…' : 'Submit'}
+              <Button onClick={submitUnknownProduct} disabled={!subName.trim() || !subCat.trim()}>
+                Submit
               </Button>
             </div>
           </div>

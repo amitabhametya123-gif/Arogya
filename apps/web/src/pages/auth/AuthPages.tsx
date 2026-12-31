@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Eye, EyeOff } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { ForgotPasswordRequestSchema, LoginRequestSchema, RegisterRequestSchema, ResetPasswordRequestSchema } from '@arogya/shared';
@@ -32,16 +33,16 @@ function DatabaseStatusBanner() {
 }
 
 function passwordStrength(pw: string): { label: string; color: string; pct: number } {
-  if (!pw) return { label: '', color: 'var(--track)', pct: 0 };
+  if (!pw) return { label: '', color: '#E4E2D9', pct: 0 };
   let score = 0;
   if (pw.length >= 8) score++;
   if (/[A-Z]/.test(pw)) score++;
   if (/[0-9]/.test(pw)) score++;
   if (/[^A-Za-z0-9]/.test(pw)) score++;
-  if (score <= 1) return { label: 'Weak', color: 'var(--danger)', pct: 25 };
-  if (score === 2) return { label: 'Fair', color: 'var(--caution)', pct: 55 };
-  if (score === 3) return { label: 'Good', color: 'var(--mint-500)', pct: 80 };
-  return { label: 'Strong', color: 'var(--forest-700)', pct: 100 };
+  if (score <= 1) return { label: 'Weak', color: '#D64545', pct: 25 };
+  if (score === 2) return { label: 'Fair', color: '#F2C94C', pct: 55 };
+  if (score === 3) return { label: 'Good', color: '#4DAA7A', pct: 80 };
+  return { label: 'Strong', color: '#1F5D3A', pct: 100 };
 }
 
 export function LoginPage() {
@@ -49,6 +50,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const {
     register,
     handleSubmit,
@@ -57,15 +59,7 @@ export function LoginPage() {
     resolver: zodResolver(LoginRequestSchema),
   });
 
-  const rawFrom = (location.state as { from?: string } | null)?.from;
-  const from =
-    rawFrom &&
-    rawFrom.startsWith('/') &&
-    !rawFrom.startsWith('//') &&
-    !rawFrom.includes('\\') &&
-    !/[\x00-\x1f\x7f]/.test(rawFrom)
-      ? rawFrom
-      : '/app';
+  const from = (location.state as { from?: string } | null)?.from ?? '/app';
 
   const onSubmit = async (values: z.infer<typeof LoginRequestSchema>) => {
     setServerError(null);
@@ -80,10 +74,10 @@ export function LoginPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-14">
+    <div className="mx-auto max-w-md px-3.5 py-8 sm:px-4 sm:py-14">
       <DatabaseStatusBanner />
-      <Card className="p-7">
-        <h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl">Sign in</h1>
+      <Card className="p-5 sm:p-7">
+        <h1 className="font-display text-2xl font-semibold text-forest-900 sm:text-3xl">Sign in</h1>
         <p className="mt-1 text-sm text-ink-muted">Continue analyzing products and ingredient labels.</p>
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
@@ -98,12 +92,23 @@ export function LoginPage() {
             <label htmlFor="login-password" className="mb-1 block text-sm font-medium text-ink">
               Password
             </label>
-            <Input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              {...register('password')}
-            />
+            <div className="relative">
+              <Input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                className="pr-11"
+                {...register('password')}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-ink-subtle hover:text-ink"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+              </button>
+            </div>
             {errors.password ? <p className="mt-1 text-xs text-danger">{errors.password.message}</p> : null}
           </div>
 
@@ -119,10 +124,10 @@ export function LoginPage() {
         </form>
 
         <div className="mt-5 flex items-center justify-between text-xs text-ink-muted">
-          <Link to="/forgot-password" className="hover:text-accent hover:underline">
+          <Link to="/forgot-password" className="hover:text-forest-700 hover:underline">
             Forgot password?
           </Link>
-          <Link to="/register" className="font-medium text-accent hover:underline">
+          <Link to="/register" className="font-medium text-forest-700 hover:underline">
             Create an account
           </Link>
         </div>
@@ -135,6 +140,7 @@ export function RegisterPage() {
   const { register: signUp } = useAuth();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const {
     register,
     watch,
@@ -161,10 +167,10 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-14">
+    <div className="mx-auto max-w-md px-3.5 py-8 sm:px-4 sm:py-14">
       <DatabaseStatusBanner />
-      <Card className="p-7">
-        <h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl">Create account</h1>
+      <Card className="p-5 sm:p-7">
+        <h1 className="font-display text-2xl font-semibold text-forest-900 sm:text-3xl">Create account</h1>
         <p className="mt-1 text-sm text-ink-muted">Save scans, set allergen alerts, and compare products.</p>
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
@@ -186,15 +192,26 @@ export function RegisterPage() {
             <label htmlFor="reg-password" className="mb-1 block text-sm font-medium text-ink">
               Password
             </label>
-            <Input
-              id="reg-password"
-              type="password"
-              autoComplete="new-password"
-              {...register('password')}
-            />
+            <div className="relative">
+              <Input
+                id="reg-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                className="pr-11"
+                {...register('password')}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-ink-subtle hover:text-ink"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+              </button>
+            </div>
             {pw ? (
               <div className="mt-1.5 space-y-1">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-track">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/5">
                   <div
                     className="h-full transition-all"
                     style={{ width: `${strength.pct}%`, backgroundColor: strength.color }}
@@ -219,7 +236,7 @@ export function RegisterPage() {
 
         <p className="mt-5 text-center text-xs text-ink-muted">
           Already have an account?{' '}
-          <Link to="/login" className="font-medium text-accent hover:underline">
+          <Link to="/login" className="font-medium text-forest-700 hover:underline">
             Sign in
           </Link>
         </p>
@@ -230,39 +247,31 @@ export function RegisterPage() {
 
 export function ForgotPasswordPage() {
   const [message, setMessage] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   const { register, handleSubmit, formState: { isSubmitting, errors } } = useForm<
     z.infer<typeof ForgotPasswordRequestSchema>
   >({ resolver: zodResolver(ForgotPasswordRequestSchema) });
 
   const onSubmit = async (values: z.infer<typeof ForgotPasswordRequestSchema>) => {
-    setErr(null);
-    setMessage(null);
-    try {
-      const res = await api.post<{ message: string }>('/auth/forgot-password', values);
-      setMessage(res.message);
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.message : 'Unable to process request. Please try again.');
-    }
+    const res = await api.post<{ message: string }>('/auth/forgot-password', values);
+    setMessage(res.message);
   };
 
   return (
     <div className="mx-auto max-w-md px-4 py-14">
       <Card className="p-7">
-        <h1 className="font-display text-2xl font-semibold text-ink">Reset password</h1>
+        <h1 className="font-display text-2xl font-semibold text-forest-900">Reset password</h1>
         <p className="mt-1 text-sm text-ink-muted">Enter your email to request a reset link.</p>
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
           <Input type="email" placeholder="you@example.com" {...register('email')} />
           {errors.email ? <p className="text-xs text-danger">{errors.email.message}</p> : null}
-          {err ? <p role="alert" className="rounded-xl bg-danger-bg px-3 py-2 text-xs text-danger-ink">{err}</p> : null}
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             Send reset instructions
           </Button>
           {message ? (
-            <p className="rounded-lg border border-accent-border bg-accent-soft p-3 text-xs text-accent">{message}</p>
+            <p className="rounded-xl bg-mint-50 p-3 text-xs text-forest-900">{message}</p>
           ) : null}
         </form>
-        <Link to="/login" className="mt-4 inline-block text-xs text-accent hover:underline">
+        <Link to="/login" className="mt-4 inline-block text-xs text-forest-700 hover:underline">
           ← Back to sign in
         </Link>
       </Card>
@@ -273,13 +282,13 @@ export function ForgotPasswordPage() {
 export function ResetPasswordPage() {
   const [status, setStatus] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const { register, handleSubmit, formState: { isSubmitting, errors } } = useForm<
+  const [showPassword, setShowPassword] = useState(false);
+  const { register, handleSubmit, formState: { isSubmitting } } = useForm<
     z.infer<typeof ResetPasswordRequestSchema>
   >({ resolver: zodResolver(ResetPasswordRequestSchema) });
 
   const onSubmit = async (values: z.infer<typeof ResetPasswordRequestSchema>) => {
     setErr(null);
-    setStatus(null);
     try {
       const res = await api.post<{ message: string }>('/auth/reset-password', values);
       setStatus(res.message);
@@ -291,18 +300,27 @@ export function ResetPasswordPage() {
   return (
     <div className="mx-auto max-w-md px-4 py-14">
       <Card className="p-7">
-        <h1 className="font-display text-2xl font-semibold text-ink">Set new password</h1>
+        <h1 className="font-display text-2xl font-semibold text-forest-900">Set new password</h1>
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
-          <div>
-            <Input placeholder="Reset token" {...register('token')} />
-            {errors.token ? <p className="mt-1 text-xs text-danger">{errors.token.message}</p> : null}
+          <Input placeholder="Reset token" {...register('token')} />
+          <div className="relative">
+            <Input
+              type={showPassword ? 'text' : 'password'}
+              placeholder="New password (min 8 chars + number)"
+              className="pr-11"
+              {...register('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-ink-subtle hover:text-ink"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+            </button>
           </div>
-          <div>
-            <Input type="password" placeholder="New password (min 8 chars + number)" {...register('password')} />
-            {errors.password ? <p className="mt-1 text-xs text-danger">{errors.password.message}</p> : null}
-          </div>
-          {err ? <p role="alert" className="rounded-xl bg-danger-bg px-3 py-2 text-xs text-danger-ink">{err}</p> : null}
-          {status ? <p className="rounded-lg border border-accent-border bg-accent-soft p-3 text-xs text-accent">{status}</p> : null}
+          {err ? <p className="text-xs text-danger">{err}</p> : null}
+          {status ? <p className="text-xs text-forest-700">{status}</p> : null}
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             Update password
           </Button>

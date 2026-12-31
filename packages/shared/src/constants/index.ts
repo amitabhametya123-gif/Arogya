@@ -1,5 +1,5 @@
 export const AROGYA_NAME = 'AROGYA';
-export const AROGYA_TAGLINE = 'Know What You Consume. Choose What Is Better.';
+export const AROGYA_TAGLINE = 'Pehle jaanch lein, Phir khayein.';
 
 export const SCORE_DISCLAIMER =
   'This score is an informational estimate based on available data and is not medical advice or a diagnosis.';

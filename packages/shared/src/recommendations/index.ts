@@ -21,19 +21,63 @@ export interface BetterAlternative {
   reasons: string[];
 }
 
+export function inferComparableGroup(item: {
+  type: 'FOOD' | 'COSMETIC';
+  name?: string | null;
+  category: string;
+  subcategory?: string | null;
+}): string | null {
+  const cleanedCat = `${item.category} ${item.subcategory ?? ''}`
+    .replace(/plant[- ]based foods and beverages/gi, ' ')
+    .replace(/plant[- ]based foods/gi, ' ');
+  const hay = normalizeToken(`${cleanedCat} ${item.name ?? ''}`);
+  if (item.type === 'FOOD') {
+    if (/(noodle|ramen|maggi|yippee|vermicelli|pasta|macaroni)/.test(hay)) return 'noodles';
+    if (/(biscuit|cookie|cracker|rusk|digestive|marie|bourbon|oreo)/.test(hay)) return 'biscuits';
+    if (/(chip|crisp|nachos|kurkure|bhujia|namkeen|mixture|sev|puff|makhana|cream onion|salty snack)/.test(hay)) return 'chips';
+    if (/(oat|muesli|corn flake|granola|cereal|porridge)/.test(hay)) return 'cereals';
+    if (/(ketchup|sauce|chutney|pickle|mayonnaise|dip|dressing)/.test(hay)) return 'sauces';
+    if (/(chocolate|candy|confection|toffee|wafer|spread|hazelnut)/.test(hay)) return 'sweets';
+    if (/(milk|curd|yogurt|yoghurt|paneer|cheese|butter|ghee|lassi|dairy|buttermilk)/.test(hay)) return 'dairy';
+    if (/(bread|bun|loaf|pav|roti|paratha|chapati)/.test(hay)) return 'bread';
+    if (/(tea|coffee|green tea|matcha)/.test(hay)) return 'tea_coffee';
+    if (/(juice|nectar|squash)/.test(hay)) return 'juices';
+    if (/(cola|soda|soft drink|carbonated|lemonade|energy drink|sparkling water|mineral water|cold drink)/.test(hay)) return 'beverages';
+  } else {
+    if (/(shampoo|hair wash)/.test(hay)) return 'shampoo';
+    if (/(soap|body wash|shower gel|cleanser|handwash)/.test(hay)) return 'cleanser';
+    if (/(moisturiz|lotion|cream|jelly|balm)/.test(hay)) return 'moisturizer';
+    if (/(sunscreen|spf)/.test(hay)) return 'sunscreen';
+    if (/(deodorant|perfume|fragrance)/.test(hay)) return 'deodorant';
+  }
+  return null;
+}
+
 function categoriesAreComparable(base: AlternativeCandidate, other: AlternativeCandidate): boolean {
   if (base.type !== other.type) return false;
   if (base.id === other.id) return false;
 
+  const baseGroup = inferComparableGroup(base);
+  const otherGroup = inferComparableGroup(other);
+  if (baseGroup && otherGroup) {
+    return baseGroup === otherGroup;
+  }
+
   const baseSub = normalizeToken(base.subcategory ?? '');
   const otherSub = normalizeToken(other.subcategory ?? '');
-  if (baseSub && otherSub) {
+  if (baseSub && otherSub && baseSub !== 'plant based foods') {
     return baseSub === otherSub;
   }
 
   const baseCat = normalizeToken(base.category);
   const otherCat = normalizeToken(other.category);
-  return Boolean(baseCat && otherCat && baseCat === otherCat);
+  return Boolean(
+    baseCat &&
+      otherCat &&
+      baseCat === otherCat &&
+      baseCat !== 'plant based foods and beverages' &&
+      baseCat !== 'packaged food'
+  );
 }
 
 /**

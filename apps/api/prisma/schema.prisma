@@ -18,10 +18,10 @@ enum ProductType {
 }
 
 enum ProductSource {
-  OFF
-  OBF
-  USER
-  ADMIN
+  OFF   @map("openfoodfacts")
+  OBF   @map("openbeautyfacts")
+  USER  @map("user_photo")
+  ADMIN @map("admin")
 }
 
 enum VerificationStatus {
@@ -175,18 +175,19 @@ model Product {
   category           String
   subcategory        String?
   quantity           String?
-  barcode            String?
+  barcode            String?            @unique
   countries          String[]           @default([])
   source             ProductSource
   sourceId           String
   sourceUrl          String?
   isOrganicCertified Boolean?
   productForm        String?
+  verified           Boolean            @default(false)
   verificationStatus VerificationStatus @default(UNVERIFIED)
   dataCompleteness   Float              @default(0)
   lastSyncedAt       DateTime?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
 
   brand              Brand?             @relation(fields: [brandId], references: [id], onDelete: SetNull)
   images             ProductImage[]
@@ -199,7 +200,6 @@ model Product {
   @@unique([source, sourceId])
   @@index([normalizedName])
   @@index([type, category])
-  @@index([barcode])
 }
 
 model ProductImage {

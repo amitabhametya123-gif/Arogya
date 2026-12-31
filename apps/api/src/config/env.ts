@@ -1,17 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import dotenv from 'dotenv';
+import 'dotenv/config';
 import { z } from 'zod';
-
-if (process.env.NODE_ENV !== 'test') {
-  const localEnv = path.resolve(process.cwd(), '.env');
-  const rootEnv = path.resolve(process.cwd(), '../../.env');
-  if (fs.existsSync(localEnv)) {
-    dotenv.config({ path: localEnv });
-  } else if (fs.existsSync(rootEnv)) {
-    dotenv.config({ path: rootEnv });
-  }
-}
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -69,15 +57,17 @@ const EnvSchema = z.object({
   OFF_SEARCH_RPM: z.coerce.number().int().positive().default(10),
   OFF_READ_RPM: z.coerce.number().int().positive().default(60),
 
-  OCR_PROVIDER: z.enum(['none', 'google_vision', 'gemini', 'tesseract', 'mock']).default('none'),
+  OCR_PROVIDER: z.enum(['none', 'google_vision', 'tesseract', 'mock']).default('none'),
   GOOGLE_CLOUD_VISION_API_KEY: z.string().optional(),
   TESSERACT_LANGS: z.string().default('eng'),
 
-  VISION_PROVIDER: z.enum(['none', 'anthropic', 'gemini', 'mock']).default('none'),
+  VISION_PROVIDER: z.enum(['none', 'anthropic', 'mock']).default('none'),
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default('claude-3-5-sonnet-latest'),
-  GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
+
+  // Single separate admin account (credentials ONLY via environment variables)
+  ADMIN_EMAIL: z.string().optional(),
+  ADMIN_PASSWORD_HASH: z.string().optional(),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
@@ -97,22 +87,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     }
     if (value.VISION_PROVIDER === 'mock') {
       throw new Error('VISION_PROVIDER=mock is strictly restricted to NODE_ENV=test');
-    }
-  }
-
-  // Enforce strong, non-default JWT secrets in production
-  if (value.NODE_ENV === 'production') {
-    const isWeak = (s: string) =>
-      s.length < 32 || /change-me|dev-only|do-not-use/i.test(s);
-    if (isWeak(value.JWT_ACCESS_SECRET)) {
-      throw new Error(
-        'JWT_ACCESS_SECRET must be a strong random string (>= 32 chars) in production'
-      );
-    }
-    if (isWeak(value.JWT_REFRESH_SECRET)) {
-      throw new Error(
-        'JWT_REFRESH_SECRET must be a strong random string (>= 32 chars) in production'
-      );
     }
   }
 
