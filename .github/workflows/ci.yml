@@ -1,4 +1,6 @@
-name: AROGYA CI
+   - name: Build shared package
+     run: npm run build:shared
+     name: AROGYA CI
 
 on:
   push:

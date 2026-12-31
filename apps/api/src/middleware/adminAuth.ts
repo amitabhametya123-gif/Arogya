@@ -47,13 +47,13 @@ export function signAdminSessionToken(email: string): string {
     email: email.trim().toLowerCase(),
     type: 'admin_session',
   };
-  return jwt.sign(payload, env.JWT_ACCESS_SECRET, {
+  return jwt.sign(payload, env.ADMIN_SESSION_SECRET, {
     expiresIn: ADMIN_SESSION_TTL_JWT,
   });
 }
 
 export function verifyAdminSessionToken(token: string): AdminSessionPayload {
-  const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as AdminSessionPayload;
+  const decoded = jwt.verify(token, env.ADMIN_SESSION_SECRET) as AdminSessionPayload;
   if (
     !decoded ||
     decoded.type !== 'admin_session' ||

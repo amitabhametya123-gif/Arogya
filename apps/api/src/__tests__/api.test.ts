@@ -3,12 +3,18 @@ import sharp from 'sharp';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
-import { env } from '../config/env.js';
+import { env, loadEnv } from '../config/env.js';
 import { NotConfiguredError } from '../integrations/errors.js';
 import { validateAndProcessImage } from '../integrations/image/processor.js';
 import { getOcrProvider, NotConfiguredOcrProvider } from '../integrations/ocr/index.js';
-import { getVisionProvider, NotConfiguredVisionProvider } from '../integrations/vision/index.js';
+import {
+  GeminiVisionProvider,
+  getVisionProvider,
+  NotConfiguredVisionProvider,
+} from '../integrations/vision/index.js';
 import { hashPassword, signAccessToken, verifyAccessToken, verifyPassword } from '../lib/crypto.js';
+import { signAdminSessionToken, verifyAdminSessionToken } from '../middleware/adminAuth.js';
+import jwt from 'jsonwebtoken';
 
 describe('API system & security envelope', () => {
   const app = createApp();
@@ -158,6 +164,65 @@ describe('Adapter placeholders & crypto', () => {
     expect(hash).toContain('$argon2id$');
     expect(await verifyPassword(hash, 'SafePass123')).toBe(true);
     expect(await verifyPassword(hash, 'WrongPass123')).toBe(false);
+  });
+
+  it('refuses production startup with default/placeholder/identical secrets and defaults COOKIE_SECURE=true', () => {
+    expect(() => loadEnv({ NODE_ENV: 'production' })).toThrow(/Refusing to start in production/);
+
+    const s1 = 'a'.repeat(48);
+    const s2 = 'b'.repeat(48);
+    const s3 = 'c'.repeat(48);
+
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: 'change-me-access-secret-minimum-32-chars-dev-only',
+        JWT_REFRESH_SECRET: s2,
+        ADMIN_SESSION_SECRET: s3,
+      })
+    ).toThrow(/JWT_ACCESS_SECRET/);
+
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: s1,
+        JWT_REFRESH_SECRET: s2,
+        ADMIN_SESSION_SECRET: s1,
+      })
+    ).toThrow(/must be different/);
+
+    const prod = loadEnv({
+      NODE_ENV: 'production',
+      JWT_ACCESS_SECRET: s1,
+      JWT_REFRESH_SECRET: s2,
+      ADMIN_SESSION_SECRET: s3,
+    });
+    expect(prod.COOKIE_SECURE).toBe(true);
+  });
+
+  it('signs admin tokens with ADMIN_SESSION_SECRET (not JWT_ACCESS_SECRET)', () => {
+    const token = signAdminSessionToken('admin-test@example.com');
+    expect(verifyAdminSessionToken(token).email).toBe('admin-test@example.com');
+
+    // A token forged with JWT_ACCESS_SECRET must fail verification
+    const forged = jwt.sign(
+      { sub: 'env-admin', role: 'ADMIN', email: 'admin-test@example.com', type: 'admin_session' },
+      env.JWT_ACCESS_SECRET
+    );
+    expect(() => verifyAdminSessionToken(forged)).toThrow();
+  });
+
+  it('selects GeminiVisionProvider when VISION_PROVIDER=gemini and GEMINI_API_KEY is set', () => {
+    const prevProvider = env.VISION_PROVIDER;
+    const prevKey = env.GEMINI_API_KEY;
+    try {
+      env.VISION_PROVIDER = 'gemini';
+      env.GEMINI_API_KEY = 'test-key-placeholder';
+      expect(getVisionProvider()).toBeInstanceOf(GeminiVisionProvider);
+    } finally {
+      env.VISION_PROVIDER = prevProvider;
+      env.GEMINI_API_KEY = prevKey;
+    }
   });
 
   it('signs and verifies short-lived access JWTs', () => {
